@@ -1,68 +1,44 @@
 package com.pig4cloud.pig.admin.api.entity;
 
+import java.io.Serializable;
+import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.*;
-import com.pig4cloud.pig.common.core.constant.enums.IsDelEnum;
-import com.pig4cloud.pig.common.core.constant.enums.PermissionStatusEnum;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.pig4cloud.pig.common.core.data.ApiConfig;
+import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 import com.pig4cloud.pig.common.mybatis.base.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
+
 
 @Data
-@Schema(description = "权限资源")
-@EqualsAndHashCode(callSuper = true)
-@AllArgsConstructor
-@NoArgsConstructor
-@Builder
-public class SysPermission extends BaseEntity {
+@TableName(value = "sys_permission", autoResultMap = true) // autoResultMap 必须加，用于解析 JSON
+@Schema(description = "权限点表")
+public class SysPermission extends BaseEntity implements Serializable {
+    @TableId(type = IdType.AUTO)
+    @Schema(description = "权限ID")
+    private Long permissionId;
 
-	private static final long serialVersionUID = 1L;
+    @Schema(description = "资源ID")
+    private Long resourceId;
 
-	@TableId(value = "permission_id", type = IdType.ASSIGN_ID)
-	@Schema(description = "权限id")
-	private Long permissionId;
+    @Schema(description = "动作ID")
+    private Long actionId;
 
-	@NotBlank(message = "权限名称不能为空")
-	@Schema(description = "权限名称")
-	private String permName;
+    @Schema(description = "权限标识")
+    @TableField(updateStrategy = FieldStrategy.NEVER)
+    private String permissionCode;
 
-	@Schema(description = "权限编码")
-	private String permCode;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    @Schema(description = "前端按钮标识")
+    private List<String> buttonCodes;
 
-	@Schema(description = "权限标识")
-	private String permission;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    @Schema(description = "后端API配置")
+    private List<ApiConfig> apiConfigs;
 
-	@Schema(description = "描述")
-	private String description;
-
-	@Schema(description = "资源类型：module/menu/button/api")
-	private String resourceType;
-
-	@Schema(description = "请求路径")
-	private String path;
-
-	@Schema(description = "请求方法")
-	private String method;
-
-	@NotNull(message = "父级ID不能为空")
-	@Schema(description = "父级id")
-	private Long parentId;
-
-	@Schema(description = "排序值")
-	private Integer sortOrder;
-
-	@Schema(description = "状态：enabled-启用，disabled-禁用")
-	private PermissionStatusEnum status;
-
-
-	@TableLogic(value = "'NO'", delval = "'YES'")
-	@TableField(fill = FieldFill.INSERT)
-	@Schema(description = "删除标记,YES:已删除,NO:正常")
-	private IsDelEnum isDel;
-
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    @Schema(description = "数据权限配置")
+    private DataScopeConfig dataScope;
 }

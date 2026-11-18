@@ -20,12 +20,15 @@ import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.DataPermissionInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pig4cloud.pig.common.mybatis.config.MybatisPlusMetaObjectHandler;
 import com.pig4cloud.pig.common.mybatis.plugins.PigPaginationInnerInterceptor;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,39 +44,35 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 @Configuration(proxyBeanMethods = false)
 public class MybatisAutoConfiguration {
-	@Autowired
+
+    @Autowired
     private ObjectMapper objectMapper;
-	@Autowired
-	private ObjectProvider<DataPermissionInterceptor> dataPermissionInterceptorProvider;
+
+    @Autowired
+    private ObjectProvider<DataPermissionInterceptor> dataPermissionInterceptorProvider;
 
     @PostConstruct
     public void init() {
-        // 使用官方 API 将自定义的 ObjectMapper 设置给 JacksonTypeHandler
         JacksonTypeHandler.setObjectMapper(objectMapper);
         log.info("成功将自定义 ObjectMapper 注入到 JacksonTypeHandler");
     }
 
-	/**
-	 * 分页插件, 对于单一数据库类型来说,都建议配置该值,避免每次分页都去抓取数据库类型
-	 */
-	@Bean
-	public MybatisPlusInterceptor mybatisPlusInterceptor() {
-		MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-
-		// 数据权限拦截器必须放在分页之前
+    /**
+     * 全局唯一的 MybatisPlusInterceptor。
+     * 收集容器里所有 InnerInterceptor Bean，按 @Order 升序依次添加。
+     */
+    @Bean
+    public MybatisPlusInterceptor mybatisPlusInterceptor(List<InnerInterceptor> innerInterceptors) {
+        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        // 数据权限保留原有的 ObjectProvider 注入方式（它的装配逻辑特殊）
         dataPermissionInterceptorProvider.ifAvailable(interceptor::addInnerInterceptor);
+        // 其他插件按 @Order 排序后添加
+        innerInterceptors.forEach(interceptor::addInnerInterceptor);
+        return interceptor;
+    }
 
-		interceptor.addInnerInterceptor(new PigPaginationInnerInterceptor());
-		return interceptor;
-	}
-
-	/**
-	 * 审计字段自动填充
-	 * @return {@link MetaObjectHandler}
-	 */
-	@Bean
-	public MybatisPlusMetaObjectHandler mybatisPlusMetaObjectHandler() {
-		return new MybatisPlusMetaObjectHandler();
-	}
-
+    @Bean
+    public MybatisPlusMetaObjectHandler mybatisPlusMetaObjectHandler() {
+        return new MybatisPlusMetaObjectHandler();
+    }
 }

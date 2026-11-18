@@ -23,7 +23,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DataScopeAspect {
 
-    /** ObjectProvider 兼容"未引入 SPI 实现"的场景 */
     private final ObjectProvider<DataScopeProvider> providerProvider;
 
     /** 特殊字段：使用 userId 而非 username */
@@ -38,15 +37,10 @@ public class DataScopeAspect {
 
         DataScopeProvider provider = providerProvider.getIfAvailable();
         if (provider == null) {
-            // 未引入 SPI 实现，直接放行
             return pjp.proceed();
         }
 
         String scopeSql = buildScopeSql(user, dataScope, provider);
-        if (!StringUtils.hasText(scopeSql)) {
-            return pjp.proceed();
-        }
-
         DataScopeContext.set(scopeSql);
         try {
             return pjp.proceed();
@@ -58,7 +52,9 @@ public class DataScopeAspect {
     private String buildScopeSql(PigUser user, DataScope dataScope, DataScopeProvider provider) {
         DataScopeConfig config = provider.getScopeConfig(user.getId(), dataScope.tableName());
         if (config == null) {
-            return null;
+            log.warn("用户 {} 对表 {} 无数据权限配置，拒绝访问",
+                    user.getId(), dataScope.tableName());
+            return "1=0";
         }
 
         String prefix = StringUtils.hasText(dataScope.tableAlias())
@@ -68,7 +64,7 @@ public class DataScopeAspect {
                 : config.getOwnerColumn();
 
         if (!StringUtils.hasText(ownerCol)) {
-            log.warn("数据权限配置缺少 ownerColumn，userId={}, table={}",
+            log.error("数据权限缺少 ownerColumn，userId={}, table={}",
                     user.getId(), dataScope.tableName());
             return "1=0";
         }
@@ -76,17 +72,27 @@ public class DataScopeAspect {
         return switch (config.getScopeType()) {
             case "ALL" -> "1=1";
 
-            case "SELF" -> prefix + ownerCol + " = " + user.getId();
+            case "SELF" -> {
+                // 根据 owner_column 决定取 userId 还是 username
+                String value = USER_ID_COLUMN.equals(ownerCol)
+                        ? String.valueOf(user.getId())
+                        : user.getUsername();
+                yield prefix + ownerCol + " = " + wrap(value);
+            }
 
             case "SELF_AND_CHILD" -> {
                 String hierarchyType = StringUtils.hasText(config.getHierarchyType())
-                        ? config.getHierarchyType() : "default";
-                List<Long> ids = provider.listDescendants(user.getId(), hierarchyType);
-                if (CollectionUtils.isEmpty(ids)) {
-                    yield prefix + ownerCol + " = " + user.getId();
+                        ? config.getHierarchyType() : "org";
+                List<String> values = provider.listOwnerValues(
+                        user.getId(), hierarchyType, ownerCol);
+                if (CollectionUtils.isEmpty(values)) {
+                    String selfValue = USER_ID_COLUMN.equals(ownerCol)
+                            ? String.valueOf(user.getId())
+                            : user.getUsername();
+                    yield prefix + ownerCol + " = " + wrap(selfValue);
                 }
                 yield prefix + ownerCol + " IN ("
-                        + ids.stream().map(String::valueOf).collect(Collectors.joining(","))
+                        + values.stream().map(this::wrap).collect(Collectors.joining(","))
                         + ")";
             }
 
@@ -98,5 +104,16 @@ public class DataScopeAspect {
                 yield "1=0";
             }
         };
+    }
+
+    /**
+     * 值包装：统一加单引号，防 SQL 注入（转义单引号）
+     * MySQL 对 create_by = '123' 会隐式转数字，不影响 user_id 匹配
+     */
+    private String wrap(String value) {
+        if (value == null) {
+            return "''";
+        }
+        return "'" + value.replace("'", "''") + "'";
     }
 }

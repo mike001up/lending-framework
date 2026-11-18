@@ -1,7 +1,7 @@
 package com.pig4cloud.pig.common.data.provider;
 
 import com.pig4cloud.pig.common.core.data.DataScopeProvider;
-import com.pig4cloud.pig.common.data.feign.DataScopeFeignClient;
+import com.pig4cloud.pig.common.data.feign.RemoteDataScopeFeignClient;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Bean;
  *   3. 未提供本地 DataScopeProvider 实现
  */
 @AutoConfiguration
-@ConditionalOnClass(DataScopeFeignClient.class)
+@ConditionalOnClass(RemoteDataScopeFeignClient.class)
 @ConditionalOnProperty(
     name = "pigx.data-scope.remote.enabled",
     havingValue = "true",
@@ -27,7 +27,7 @@ public class RemoteDataScopeAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DataScopeProvider.class)
-    public RemoteDataScopeProvider remoteDataScopeProvider(DataScopeFeignClient feignClient) {
+    public RemoteDataScopeProvider remoteDataScopeProvider(RemoteDataScopeFeignClient feignClient) {
         return new RemoteDataScopeProvider(feignClient);
     }
 }

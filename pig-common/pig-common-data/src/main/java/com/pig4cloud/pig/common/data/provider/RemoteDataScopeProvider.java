@@ -3,7 +3,7 @@ package com.pig4cloud.pig.common.data.provider;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 import com.pig4cloud.pig.common.core.data.DataScopeProvider;
 import com.pig4cloud.pig.common.core.util.R;
-import com.pig4cloud.pig.common.data.feign.DataScopeFeignClient;
+import com.pig4cloud.pig.common.data.feign.RemoteDataScopeFeignClient;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +20,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RemoteDataScopeProvider implements DataScopeProvider {
 
-    private final DataScopeFeignClient feignClient;
+    private final RemoteDataScopeFeignClient feignClient;
 
     @Override
     // @Cacheable(value = "dataScope:config",

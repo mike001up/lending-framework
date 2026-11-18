@@ -37,7 +37,7 @@ public interface CacheConstants {
 	/**
 	 * 权限资源信息缓存
 	 */
-	String PERMISSION_DETAILS = "permission_details";
+	String PERMISSION_CACHE = "permission_cache";
 
 	/**
 	 * 用户信息缓存

@@ -19,77 +19,68 @@ package com.pig4cloud.pig.admin.api.vo;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.List;
 
-import com.pig4cloud.pig.admin.api.enums.ResourceTypeEnum;
-import com.pig4cloud.pig.common.core.constant.enums.PermissionStatusEnum;
+import com.pig4cloud.pig.admin.api.dto.ActionDTO;
+import com.pig4cloud.pig.admin.api.dto.SysResourceDTO;
+import com.pig4cloud.pig.common.core.data.ApiConfig;
+import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
+ * 权限点 前端角色展示对象
  * @author lengleng
  * @date 2020/2/10
  */
 @Data
-@Schema(description = "前端角色展示对象")
 public class PermissionVO implements Serializable{
 
 	private static final long serialVersionUID = 1L;
-
-	@Schema(description = "权限id")
+	/**
+	 * 权限id
+	 */
 	private Long permissionId;
-
-	@Schema(description = "权限名称")
-	private String permName;
-
-	@Schema(description = "权限编码")
-	private String permCode;
-
-	@Schema(description = "权限标识")
-	private String permission;
-
-	@Schema(description = "描述")
-	private String description;
-
-	@Schema(description = "资源类型：module/menu/button/api")
-	private ResourceTypeEnum resourceType;
-
-	@Schema(description = "请求路径")
-	private String path;
-
-	@Schema(description = "请求方法")
-	private String method;
-
-	@Schema(description = "父级id")
-	private Long parentId;
-
-	@Schema(description = "排序值")
-	private Integer sortOrder;
-
-	@Schema(description = "状态：enabled-启用，disabled-禁用")
-	private PermissionStatusEnum status;
-
+	/**
+	 * 资源
+	 */
+	private ResourceVO resource;
+	/**
+	 * 动作
+	 */
+	private ActionVO action;
+	/**
+	 * 权限标识
+	 */
+	private String permissionCode;
+	/**
+	 * 前端按钮标识
+	 */
+	private List<String> buttonCodes;
+	/**
+	 * 后端API配置
+	 */
+	private List<ApiConfig> apiConfigs;
+	/**
+	 * 数据权限配置
+	 */
+	private DataScopeConfig dataScope;
 	/**
 	 * 创建者
 	 */
-	@Schema(description = "创建人")
 	private String createBy;
-
 	/**
 	 * 创建时间
 	 */
-	@Schema(description = "创建时间")
 	private Instant createTime;
-
 	/**
 	 * 更新者
 	 */
 	@Schema(description = "更新人")
 	private String updateBy;
-
 	/**
 	 * 更新时间
 	 */
-	@Schema(description = "更新时间")
 	private Instant updateTime;
 }

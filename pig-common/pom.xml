@@ -44,5 +44,6 @@
         <module>pig-common-excel</module>
         <module>pig-common-mq</module>
         <module>pig-common-data</module>
+        <module>pig-common-cache</module>
     </modules>
 </project>

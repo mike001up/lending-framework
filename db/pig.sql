@@ -1125,99 +1125,44 @@ CREATE TABLE `gen_template_group` (
 
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 1. 角色数据权限
-CREATE TABLE `sys_role_data_scope` (
-  `id`             bigint       NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `role_id`        bigint       NOT NULL COMMENT '角色ID',
-  `business_table` varchar(64)  NOT NULL COMMENT '业务表名',
-  `scope_type`     varchar(32)  NOT NULL COMMENT 'ALL/SELF/SELF_AND_CHILD/CUSTOM',
-  `owner_column`   varchar(64)  DEFAULT NULL COMMENT '归属人字段（SELF/SELF_AND_CHILD 必填）',
-  `hierarchy_type` varchar(32)  DEFAULT NULL COMMENT 'SELF_AND_CHILD 时的层级类型',
-  `custom_sql`     varchar(512) DEFAULT NULL COMMENT 'CUSTOM 时的自定义SQL',
-  `create_by`      varchar(64)  NOT NULL DEFAULT ' ',
-  `create_time`    datetime     DEFAULT CURRENT_TIMESTAMP,
-  `update_by`      varchar(64)  NOT NULL DEFAULT ' ',
-  `update_time`    datetime     DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_role_table` (`role_id`, `business_table`),
-  KEY `idx_role_id` (`role_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色数据权限';
+-- =============== 1. 统一资源表 ===============
+-- 数据约定
+-- DATA数据 都是根节点
+-- 
+CREATE TABLE `sys_resource` (
+  `resource_id`   bigint NOT NULL AUTO_INCREMENT,
+  `resource_name` varchar(64) NOT NULL COMMENT '资源名称',
+  `resource_type` enum('MODULE','MENU','DATA') NOT NULL COMMENT 'MODULE目录/MENU页面/DATA数据',
+  `parent_id`     bigint NOT NULL DEFAULT '0' COMMENT '父节点ID，DATA类型强制为0',
+  `path`          varchar(255) DEFAULT NULL COMMENT 'MENU=前端路由，DATA=表名',
+  `icon`          varchar(64) DEFAULT NULL,
+  `sort_order`    int NOT NULL DEFAULT '0',
+  `create_time`   datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`resource_id`),
+  KEY `idx_type_parent` (`resource_type`, `parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='统一资源表';
 
--- 3. 初始化数据
-INSERT INTO sys_role_data_scope 
-  (role_id, business_table, scope_type, owner_column, hierarchy_type) VALUES
+-- =============== 2. 动作表 ===============
+CREATE TABLE `sys_action` (
+  `action_id`   bigint NOT NULL AUTO_INCREMENT,
+  `action_name` varchar(64) NOT NULL COMMENT '动作名称',
+  `action_key`  varchar(64) NOT NULL COMMENT '动作标识',
+  PRIMARY KEY (`action_id`),
+  UNIQUE KEY `uk_action_key` (`action_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动作表';
 
--- ============ SUPER_ADMIN (1) ============
-(1, 'sys_user',          'ALL', NULL, NULL),
-(1, 'loan_order',        'ALL', NULL, NULL),
-(1, 'loan_customer',     'ALL', NULL, NULL),
-(1, 'risk_review',       'ALL', NULL, NULL),
-(1, 'finance_record',    'ALL', NULL, NULL),
-(1, 'collection_record', 'ALL', NULL, NULL),
+-- =============== 3. 权限点表 ===============
+CREATE TABLE `sys_permission` (
+  `permission_id`   bigint NOT NULL AUTO_INCREMENT,
+  `resource_id`     bigint NOT NULL COMMENT '关联 sys_resource',
+  `action_id`       bigint NOT NULL COMMENT '关联 sys_action',
+  `permission_code` varchar(128) NOT NULL COMMENT '唯一标识',
+  `button_codes`    json DEFAULT NULL COMMENT '前端按钮标识',
+  `api_configs`     json DEFAULT NULL COMMENT '后端接口配置',
+  `data_scope`      json DEFAULT NULL COMMENT '数据范围配置',
+  PRIMARY KEY (`permission_id`),
+  UNIQUE KEY `uk_code` (`permission_code`),
+  UNIQUE KEY `uk_res_act` (`resource_id`, `action_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='统一权限点表';
 
--- ============ TENANT_ADMIN (10) ============
-(10, 'sys_user',          'ALL', NULL, NULL),
-(10, 'loan_order',        'ALL', NULL, NULL),
-(10, 'loan_customer',     'ALL', NULL, NULL),
-(10, 'risk_review',       'ALL', NULL, NULL),
-(10, 'finance_record',    'ALL', NULL, NULL),
-(10, 'collection_record', 'ALL', NULL, NULL),
 
--- ============ REGION_MANAGER (20) ============
-(20, 'sys_user',          'SELF_AND_CHILD', 'user_id',      'org'),
-(20, 'loan_order',        'SELF_AND_CHILD', 'create_by',    'org'),
-(20, 'loan_customer',     'SELF_AND_CHILD', 'owner_id',     'org'),
-(20, 'collection_record', 'SELF_AND_CHILD', 'collector_id', 'org'),
-
--- ============ BIZ_MANAGER (21) ============
-(21, 'sys_user',      'SELF_AND_CHILD', 'user_id',   'org'),
-(21, 'loan_order',    'SELF_AND_CHILD', 'create_by', 'org'),
-(21, 'loan_customer', 'SELF_AND_CHILD', 'owner_id',  'org'),
-
--- ============ BIZ_STAFF (22) ============
-(22, 'sys_user',      'SELF', 'user_id',        NULL),
-(22, 'loan_order',    'SELF', 'create_by',        NULL),
-(22, 'loan_customer', 'SELF', 'owner_id',        NULL),
-
--- ============ RISK_MANAGER (30) ============
-(30, 'sys_user',      'SELF_AND_CHILD', 'user_id',   'org'),
-(30, 'loan_order',    'ALL',            NULL,        NULL),      -- 风控要看全部订单
-(30, 'loan_customer', 'ALL',            NULL,        NULL),
-(30, 'risk_review',   'ALL',            NULL,        NULL),
-
--- ============ RISK_STAFF (31) ============
-(31, 'sys_user',      'SELF',           'user_id',        NULL),
-(31, 'loan_order',    'SELF_AND_CHILD', 'create_by', 'org'),     -- 需要看分配的下级数据
-(31, 'loan_customer', 'SELF_AND_CHILD', 'owner_id',  'org'),
-(31, 'risk_review',   'SELF',           'reviewer_id',        NULL),          -- 只看自己审核的
-
--- ============ FINANCE_MANAGER (40) ============
-(40, 'loan_order',     'ALL', NULL, NULL),                       -- 财务要看全部订单
-(40, 'finance_record','ALL', NULL, NULL),
-
--- ============ FINANCE_STAFF (41) ============
-(41, 'sys_user',       'SELF', 'user_id',        NULL),
-(41, 'finance_record', 'SELF', 'create_by',        NULL),
-
--- ============ COLLECTION_MANAGER (50) ============
-(50, 'sys_user',          'SELF_AND_CHILD', 'user_id',      'org'),
-(50, 'loan_order',        'SELF_AND_CHILD', 'create_by',    'org'),
-(50, 'loan_customer',     'SELF_AND_CHILD', 'owner_id',     'org'),
-(50, 'collection_record', 'SELF_AND_CHILD', 'collector_id', 'org'),
-
--- ============ COLLECTION_LEADER (51) ============
-(51, 'sys_user',          'SELF_AND_CHILD', 'user_id',      'org'),
-(51, 'loan_order',        'SELF_AND_CHILD', 'create_by',    'org'),
-(51, 'loan_customer',     'SELF_AND_CHILD', 'owner_id',     'org'),
-(51, 'collection_record', 'SELF_AND_CHILD', 'collector_id', 'org'),
-
--- ============ COLLECTION_STAFF (52) ============
-(52, 'sys_user',          'SELF', 'user_id',        NULL),
-(52, 'loan_order',        'SELF', 'create_by',        NULL),
-(52, 'loan_customer',     'SELF', 'owner_id',        NULL),
-(52, 'collection_record', 'SELF', 'collector_id',        NULL),
-
--- ============ CUSTOMER_SERVICE (60) ============
-(60, 'sys_user',      'SELF', 'user_id',        NULL),
-(60, 'loan_order',    'SELF', 'create_by',        NULL),
-(60, 'loan_customer', 'ALL',  NULL,        NULL);

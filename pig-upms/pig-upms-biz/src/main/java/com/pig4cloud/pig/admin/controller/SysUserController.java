@@ -35,6 +35,7 @@ import com.pig4cloud.pig.admin.api.entity.SysUser;
 import com.pig4cloud.pig.admin.api.entity.SysUserHierarchy;
 import com.pig4cloud.pig.admin.api.entity.SysUserRole;
 import com.pig4cloud.pig.admin.api.vo.UserExcelVO;
+import com.pig4cloud.pig.admin.api.vo.UserPermissionVO;
 import com.pig4cloud.pig.admin.api.vo.UserVO;
 import com.pig4cloud.pig.admin.convertor.UserConverter;
 import com.pig4cloud.pig.admin.service.SysOauthClientDetailsService;
@@ -95,6 +96,7 @@ public class SysUserController {
 	private final SysUserHierarchyService userHierarchyService;
 	private final SysRolePermissionService rolePermissionService;
 	private final SysTenantService tenantService;
+	private final SysPermissionService permissionService;
 
 	/**
 	 * 获取指定用户全部信息
@@ -362,5 +364,11 @@ public class SysUserController {
 		Long userId = SecurityUtils.getUser().getId();
 		return userService.updateAvatar(userId, avatarUrl);
 	}
+
+	/** 登录后拉取当前用户的权限集合 */
+    @GetMapping("/me/permissions")
+    public R<UserPermissionVO> myPermissions(@RequestParam Long userId) {
+        return R.ok(permissionService.loadUserPermissions(userId));
+    }
 
 }

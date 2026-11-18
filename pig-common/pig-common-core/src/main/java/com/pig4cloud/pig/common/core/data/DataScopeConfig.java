@@ -1,5 +1,7 @@
 package com.pig4cloud.pig.common.core.data;
 
+import com.pig4cloud.pig.common.core.constant.enums.DataScopeTypeEnum;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,7 +17,7 @@ import lombok.NoArgsConstructor;
 public class DataScopeConfig {
 
     /** 数据范围类型：ALL / SELF / SELF_AND_CHILD / CUSTOM */
-    private String scopeType;
+    private DataScopeTypeEnum scopeType;
 
     /** 归属人字段名，如 create_by */
     private String ownerColumn;

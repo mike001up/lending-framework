@@ -8,7 +8,7 @@ import lombok.Getter;
 public enum ResourceTypeEnum {
     MODULE,
     MENU,
-    BUTTON,
-    API;
+    DATA,
+    ;
 
 }

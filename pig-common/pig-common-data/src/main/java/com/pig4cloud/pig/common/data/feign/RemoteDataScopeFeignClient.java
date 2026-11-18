@@ -16,7 +16,7 @@ import java.util.List;
     name = "${data-scope.feign.service-name:pig-upms-biz}",
     path = "/data-scope"
 )
-public interface DataScopeFeignClient {
+public interface RemoteDataScopeFeignClient {
 
     @GetMapping("/config")
     R<DataScopeConfig> getScopeConfig(@RequestParam("userId") Long userId,

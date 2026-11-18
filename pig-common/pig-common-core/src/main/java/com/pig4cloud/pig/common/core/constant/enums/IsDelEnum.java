@@ -11,7 +11,7 @@ public enum IsDelEnum {
 	NO("NO", "正常"),
 	YES("YES", "已删除");
 
-	@EnumValue
+	// @EnumValue
 	private final String value;
 
 	private final String description;
