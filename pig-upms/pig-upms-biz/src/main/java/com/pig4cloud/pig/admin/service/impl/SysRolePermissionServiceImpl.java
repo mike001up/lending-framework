@@ -1,19 +1,18 @@
 package com.pig4cloud.pig.admin.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.admin.api.entity.SysResource;
 import com.pig4cloud.pig.admin.api.entity.SysRolePermission;
+import com.pig4cloud.pig.admin.api.vo.UserPermissionVO;
 import com.pig4cloud.pig.admin.mapper.SysPermissionMapper;
 import com.pig4cloud.pig.admin.mapper.SysResourceMapper;
 import com.pig4cloud.pig.admin.mapper.SysRolePermissionMapper;
 import com.pig4cloud.pig.admin.service.SysRolePermissionService;
 import com.pig4cloud.pig.common.core.constant.CacheConstants;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
-import com.pig4cloud.pig.common.core.data.UserPermissionVO;
 
 import lombok.AllArgsConstructor;
 import org.springframework.cache.CacheManager;
@@ -61,7 +60,7 @@ public class SysRolePermissionServiceImpl extends ServiceImpl<SysRolePermissionM
 	}
 
 	// 加载用户权限 (供登录和拦截器调用)
-	@Override
+	// @Override
     public UserPermissionVO loadUserPermissions(Long userId) {
         List<SysPermission> permissions = permissionMapper.listByUserId(userId);
         UserPermissionVO vo = new UserPermissionVO();
@@ -95,8 +94,12 @@ public class SysRolePermissionServiceImpl extends ServiceImpl<SysRolePermissionM
     }
 
     private int getPriority(DataScopeConfig s) {
-        return switch (s.getType()) {
-            case "ALL" -> 4; case "SELF_AND_CHILD" -> 3; case "SELF" -> 2; case "CUSTOM" -> 1; default -> 0;
+        return switch (s.getScopeType()) {
+            case ALL -> 4; 
+            case SELF_AND_CHILD -> 3; 
+            case SELF -> 2; 
+            case CUSTOM -> 1; 
+            default -> 0;
         };
     }
 

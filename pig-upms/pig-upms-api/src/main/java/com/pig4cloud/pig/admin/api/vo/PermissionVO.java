@@ -22,8 +22,8 @@ import java.time.Instant;
 import java.util.List;
 
 import com.pig4cloud.pig.admin.api.dto.ActionDTO;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
 import com.pig4cloud.pig.admin.api.dto.SysResourceDTO;
-import com.pig4cloud.pig.common.core.data.ApiConfig;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -61,7 +61,7 @@ public class PermissionVO implements Serializable{
 	/**
 	 * 后端API配置
 	 */
-	private List<ApiConfig> apiConfigs;
+	private List<ApiRule> apiConfigs;
 	/**
 	 * 数据权限配置
 	 */

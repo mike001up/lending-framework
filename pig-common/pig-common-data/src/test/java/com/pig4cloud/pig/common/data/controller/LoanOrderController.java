@@ -22,7 +22,7 @@ public class LoanOrderController {
     private final LoanOrderService loanOrderService;
 
     @GetMapping("/list")
-    @DataScope(tableAlias = "o")
+    @DataScope(tableAlias = "o", tableName = "")
     @PreAuthorize("@pms.hasPermission('loan_order_view')")
     public R<Page<LoanOrder>> list(LoanOrderQuery query) {
         return R.ok(loanOrderService.page(query));

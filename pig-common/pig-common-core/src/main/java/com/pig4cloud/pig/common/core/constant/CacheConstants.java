@@ -38,6 +38,10 @@ public interface CacheConstants {
 	 * 权限资源信息缓存
 	 */
 	String PERMISSION_CACHE = "permission_cache";
+	/**
+	 * 所有权限信息缓存 key
+	 */
+	String PERMISSION_CACHE_ALL_PERMISSION = "all_permissions";
 
 	/**
 	 * 用户信息缓存
@@ -63,7 +67,7 @@ public interface CacheConstants {
 	/**
 	 * permission 缓存关键字
 	 */
-	String CACHE_KEY_UPMS_PERMISSION = "cache:upms:permission";
+	// String CACHE_KEY_UPMS_PERMISSION = "cache:upms:permission";
 	
-	String CACHE_KEY_UPMS_PERMISSION_USER = "cache:upms:permission:%s";
+	String CACHE_KEY_UPMS_PERMISSION_USER = "cache_upms_permission_%s";
 }

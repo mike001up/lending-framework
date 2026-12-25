@@ -1,5 +1,7 @@
 package com.pig4cloud.pig.gateway.filter;
 
+import org.springframework.core.Ordered;
+
 public interface GatewayAttrConstants {
 
 	// String GATEWAY_USERNAME_ATTR = "gateway_username";
@@ -11,6 +13,8 @@ public interface GatewayAttrConstants {
 	String GATEWAY_WHITELIST_ATTR = "gateway_whitelist";
 
 	String GATEWAY_TENANT_ATTR = "gateway_tenant";
+
+	Integer GATEWAY_ORDER_FILTER_DENIED_URL = Ordered.HIGHEST_PRECEDENCE;
 
 	Integer GATEWAY_ORDER_FILTER_CLEAN = -3;
 

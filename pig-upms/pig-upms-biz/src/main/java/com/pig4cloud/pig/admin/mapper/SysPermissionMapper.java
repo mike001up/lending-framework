@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.pig4cloud.pig.admin.api.dto.SysPermissionDTO;
+import com.pig4cloud.pig.admin.api.dto.PermissionDTO;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.admin.api.vo.PermissionVO;
 
@@ -17,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface SysPermissionMapper extends BaseMapper<SysPermission> {
 
-	List<SysPermission> listPermissionsByRoleId(Long roleId);
+	List<SysPermission> listPermissionsByRoleIds(List<Long> roleIds);
 
 	@Select("SELECT COUNT(*) FROM sys_permission WHERE perm_code = #{permCode}")
 	long countByPermCode(@Param("permCode") String permCode);
@@ -29,7 +29,6 @@ public interface SysPermissionMapper extends BaseMapper<SysPermission> {
     List<SysPermission> listByUserId(@Param("userId") Long userId);
     PermissionVO queryPermissionVOById(@Param("id") Long id);
     IPage<PermissionVO> selectPermissionVOPage(Page<?> page, @Param("ew") Wrapper<SysPermission> wrapper);
-
-    List<SysPermissionDTO> listAuthorizeRules();
+    List<PermissionDTO> listAuthorizeRules();
 
 }

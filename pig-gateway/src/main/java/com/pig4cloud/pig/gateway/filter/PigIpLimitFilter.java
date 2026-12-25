@@ -55,7 +55,7 @@ public class PigIpLimitFilter implements GlobalFilter, Ordered {
 		
 		ServerHttpRequest request = exchange.getRequest();
 		String remoteIP = IpUtil.getIpAddress(request);
-		String clientId = exchange.getRequest().getHeaders().getFirst(CommonConstants.GATEWAY_CLIENT_ATTR);
+		String clientId = exchange.getRequest().getHeaders().getFirst(SecurityConstants.GATEWAY_HEADER_CLIENT_ATTR);
 		if (StrUtil.isBlank(clientId)) {
 			log.error(CommonConstants.DEBUG_PREFIX + "禁止访问", 
                                     requestId

@@ -62,7 +62,7 @@ public class SysIpLimitServiceImpl extends ServiceImpl<SysIpLimitMapper, SysIpLi
 		if(client == null || client.getAdditionalInformation() == null || StrUtil.isEmpty(client.getAdditionalInformation().getIpAction())){
 			return Boolean.FALSE;
 		}
-		String ipLimitAction = JSONUtil.parseObj(client.getAdditionalInformation()).getStr("ip_action");
+		String ipLimitAction = client.getAdditionalInformation().getIpAction();
 		IpActionEnum ipActionEnum = IpActionEnum.valueOf(ipLimitAction);
         // 3. 无规则时，根据 ipAction 决定默认行为
         //    ALLOW: 无规则 => 拒绝（不允许任何 IP）

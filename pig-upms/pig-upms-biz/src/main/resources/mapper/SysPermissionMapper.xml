@@ -36,14 +36,39 @@
 		<result column="update_time" property="updateTime"/>
 	</resultMap>
 
-	<select id="listPermissionsByRoleId" resultMap="BaseResultMap">
-		SELECT p.permission_id, p.perm_name, p.permission, p.description, p.path, p.method,
-			   p.parent_id, p.sort_order, p.create_by, p.update_by, p.create_time, p.update_time, p.is_del
-		FROM sys_permission p
-				 LEFT JOIN sys_role_permission rp ON p.permission_id = rp.permission_id
-		WHERE p.is_del = 'NO'
-		  AND rp.role_id = #{roleId}
-		ORDER BY p.sort_order ASC
+	<resultMap id="PermissionDTOMap" type="com.pig4cloud.pig.admin.api.dto.PermissionDTO">
+		<id column="permission_id" property="permissionId"/>
+		<result column="resource_id" property="resourceId"/>
+		<result column="resource_name" property="resourceName"/>
+		<result column="action_id" property="actionId"/>
+		<result column="action_name" property="actionName"/>
+		<result column="permission_code" property="permissionCode"/>
+		<result column="button_codes" property="buttonCodes"
+				typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+		<result column="api_configs" property="apiConfigs"
+				typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+		<result column="data_scope" property="dataScope"
+				typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+		<result column="create_by" property="createBy"/>
+		<result column="create_time" property="createTime"/>
+		<result column="update_by" property="updateBy"/>
+		<result column="update_time" property="updateTime"/>
+	</resultMap>
+
+	<select id="listPermissionsByRoleIds" resultMap="BaseResultMap">
+		SELECT
+			p.*
+		FROM
+			sys_permission p
+			LEFT JOIN sys_role_permission rp ON p.permission_id = rp.permission_id 
+		WHERE
+			p.is_del = 'NO' 
+			AND rp.role_id IN 
+			<foreach collection="roleIds" item="roleId" open="(" separator="," close=")">
+				#{roleId}
+			</foreach>			
+		ORDER BY
+			p.create_time ASC
 	</select>
 
 	<select id="selectPermissionVOPage" resultMap="PermissionVOMap">
@@ -68,5 +93,15 @@
 		LEFT JOIN sys_action   a ON p.action_id  = a.action_id
 		WHERE p.is_del = 'NO'
 		AND p.permission_id = #{id}
+	</select>
+	<select id="listAuthorizeRules" resultMap="PermissionDTOMap">
+		SELECT p.permission_id, p.resource_id, r.resource_name,
+			p.action_id, a.action_name, p.permission_code,
+			p.button_codes, p.api_configs, p.data_scope,
+			p.create_by, p.create_time, p.update_by, p.update_time
+		FROM sys_permission p		
+		LEFT JOIN sys_resource r ON p.resource_id = r.resource_id
+		LEFT JOIN sys_action   a ON p.action_id  = a.action_id
+		WHERE p.is_del = 'NO'
 	</select>
 </mapper>

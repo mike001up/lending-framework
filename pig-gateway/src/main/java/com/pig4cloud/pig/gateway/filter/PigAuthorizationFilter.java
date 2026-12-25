@@ -7,17 +7,21 @@ import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.type.CollectionType;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
+import com.pig4cloud.pig.admin.api.dto.PermissionDTO;
 import com.pig4cloud.pig.admin.api.dto.UserInfo;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.common.core.constant.CacheConstants;
 import com.pig4cloud.pig.common.core.constant.SecurityConstants;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.gateway.config.GatewaySecurityProperties;
+import com.pig4cloud.pig.gateway.support.PermissionCacheService;
 import com.pig4cloud.pig.admin.api.feign.RemotePermService;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.cache.CacheManager;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -45,14 +49,16 @@ public class PigAuthorizationFilter implements GlobalFilter, Ordered {
     private final GatewaySecurityProperties securityProperties;
     private final ObjectProvider<RemotePermService> remotePermServiceProvider;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final CacheManager cacheManager;
     private final ObjectMapper objectMapper;
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
+    private final PermissionCacheService permissionCacheService;
 
     // 本地缓存：用户权限
     private final Cache<String, Set<String>> permissionCache;
     // 本地缓存：授权规则（使用 Caffeine 作为二级缓存）
-    private final Cache<String, List<SysPermission>> ruleCache;
+    private final Cache<String, List<ApiRule>> ruleCache;
 
     // Redis 缓存键
     // private static final String REDIS_RULE_KEY = CacheConstants.GATEWAY_PREFIX + "authorize_rules";
@@ -64,10 +70,14 @@ public class PigAuthorizationFilter implements GlobalFilter, Ordered {
     public PigAuthorizationFilter(GatewaySecurityProperties securityProperties,
                                   ObjectProvider<RemotePermService> remotePermServiceProvider,
                                   RedisTemplate<String, Object> redisTemplate,
+                                  PermissionCacheService permissionCacheService,
+                                  CacheManager cacheManager,
                                   ObjectMapper objectMapper) {
         this.securityProperties = securityProperties;
         this.remotePermServiceProvider = remotePermServiceProvider;
         this.redisTemplate = redisTemplate;
+        this.permissionCacheService = permissionCacheService;
+        this.cacheManager = cacheManager;
         this.objectMapper = objectMapper;
 
         this.permissionCache = Caffeine.newBuilder()
@@ -102,222 +112,41 @@ public class PigAuthorizationFilter implements GlobalFilter, Ordered {
         }
 
         // 获取授权规则（两级缓存）
-        return getAuthorizeRules().flatMap(r -> {
-            if(r == null || r.getCode() != 0){
-                log.warn("鉴权失败: 获取权限错误, path: {}", requestPath);
-                return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED, "鉴权失败: 获取权限错误");
-            }
-
-            SysPermission matchedRule = findMatchedRule(r.getData(), requestPath, httpMethod);
-			//当前请求资源不在权限列表中
-            if (matchedRule == null) {
-                return chain.filter(exchange);
-            }
-
-            String requiredPermission = matchedRule.getPermission();
-            if (StrUtil.isBlank(requiredPermission)) {
-                log.warn("权限规则缺少 permission 字段, path: {}", requestPath);
-                return chain.filter(exchange);
-            }
-
-            return getUserPermissions(username).flatMap(userPermissions -> {
-                if (userPermissions == null) {
-                    log.warn("鉴权失败: 获取用户[{}]权限信息异常, 拒绝访问路径[{}]", username, requestPath);
-                    return writeErrorResponse(exchange, HttpStatus.FORBIDDEN, "权限验证服务异常");
-                }
-
-                if (userPermissions.contains(requiredPermission)) {
-                    return chain.filter(exchange);
-                }
-
-                log.warn("鉴权失败: 用户[{}]无权访问路径[{}], 需要权限[{}], 拥有权限[{}]",
-                        username, requestPath, requiredPermission, userPermissions);
-                return writeErrorResponse(exchange, HttpStatus.FORBIDDEN, "权限不足");
-            });
-        });
+        return permissionCacheService.loadRules()
+                .flatMap(rules -> authorize(exchange, chain, rules, requestPath, httpMethod, username))
+                // fail-close：规则/用户权限加载失败统一 503，绝不放行
+                .onErrorResume(ex -> {
+                    log.error("鉴权异常, path={}", requestPath, ex);
+                    return writeErrorResponse(exchange, HttpStatus.SERVICE_UNAVAILABLE, "鉴权服务异常");
+                });
     }
 
-    /**
-     * 获取授权规则（两级缓存：本地 -> Redis -> Feign）
-     */
-    private Mono<R<List<SysPermission>>> getAuthorizeRules() {
-        // 1. 先查本地缓存
-        List<SysPermission> localRules = ruleCache.getIfPresent(CacheConstants.CACHE_KEY_UPMS_PERMISSION);
-        if (localRules != null) {
-            return Mono.just(R.ok(localRules));
+    private Mono<Void> authorize(ServerWebExchange exchange, GatewayFilterChain chain,
+                                 List<ApiRule> rules, String requestPath,
+                                 HttpMethod httpMethod, String username) {
+        ApiRule matched = findMatchedRule(rules, requestPath, httpMethod);
+        if (matched == null) {
+            return chain.filter(exchange);
         }
-
-        // 2. 查 Redis
-        return Mono.fromCallable(() -> {
-            Object cached = redisTemplate.opsForValue().get(CacheConstants.CACHE_KEY_UPMS_PERMISSION);
-			try {
-				if (cached != null) {
-					// 反序列化为 List<SysPermission>					
-					String json = objectMapper.writeValueAsString(cached);
-					CollectionType listType = objectMapper.getTypeFactory()
-								.constructCollectionType(List.class, SysPermission.class);
-					List<SysPermission> rules = objectMapper.readValue(json, listType);
-					if (rules != null) {
-						// 更新本地缓存
-						ruleCache.put(CacheConstants.CACHE_KEY_UPMS_PERMISSION, rules);
-						
-					}
-					return R.ok(rules);             
-				}
-			} catch (JsonProcessingException e) {
-                log.warn("反序列化 Redis 权限规则失败", e);
-            }
-            List<SysPermission> empList = new ArrayList<>();
-            return R.failed(empList);  
-        }).subscribeOn(Schedulers.boundedElastic())
-        .flatMap(r -> {
-			//rules == null 只在发生异常情况下发生
-            if (r != null && r.getCode() == 0) {
-                return Mono.just(r);
-            }
-            // 3. Redis 未命中，调用 Feign 获取
-            return fetchRulesFromFeign();
-        });
-    }
-
-    /**
-     * 从 Feign 加载规则，并写入两级缓存
-     */
-    private Mono<R<List<SysPermission>>> fetchRulesFromFeign() {
-        return Mono.fromCallable(() -> {
-            RemotePermService remotePermService = remotePermServiceProvider.getIfAvailable();
-            if (remotePermService == null) {
-				List<SysPermission> emptyList = new ArrayList<>();
-                return R.failed(emptyList);
-            }
-            R<List<SysPermission>> result = remotePermService.getAuthorizeRules();
-            return result;
-        }).subscribeOn(Schedulers.boundedElastic())
-		.flatMap(r -> {
-			//错误情况下不需要本地缓存
-            if(r == null || r.getCode() != 0 || r.getData() == null){
-				List<SysPermission> resultEmpty = new ArrayList<>();
-				return Mono.just(r);
-			}
-            List<SysPermission> rules = r.getData();
-            // 按路径长度降序排序
-            rules.sort((a, b) -> Integer.compare(b.getPath().length(), a.getPath().length()));           
-            // 写入本地缓存
-            ruleCache.put(CacheConstants.CACHE_KEY_UPMS_PERMISSION, rules);
-
-			return Mono.just(R.ok(rules));
-        })
-        .onErrorResume(ex -> {
-            log.error("加载授权规则失败", ex);
-            // 降级：返回空列表（会导致所有请求被拒绝，但安全）
-			List<SysPermission> rules = new ArrayList<>();
-            return Mono.just(R.failed(rules));
-        });
-    }
-
-    /**
-     * 获取用户权限（两级缓存：本地 -> Redis -> Feign）
-     */
-    private Mono<Set<String>> getUserPermissions(String username) {
-        // 1. 查本地缓存
-        Set<String> localPerms = permissionCache.getIfPresent(username);
-        if (localPerms != null) {
-            return Mono.just(localPerms);
+        String required = matched.getPermissionCode();
+        if (StrUtil.isBlank(required)) {
+            return chain.filter(exchange);
         }
-
-        // 2. 查 Redis
-        return Mono.fromCallable(() -> {
-            Object cached = redisTemplate.opsForValue().get(String.format(CacheConstants.CACHE_KEY_UPMS_PERMISSION_USER, username));
-            if (cached != null) {
-                try {
-                    String json = objectMapper.writeValueAsString(cached);
-                    Set<String> perms = objectMapper.readValue(json, objectMapper.getTypeFactory()
-                            .constructCollectionType(Set.class, String.class));
-                    if (perms != null) {
-                        // 更新本地缓存
-                        permissionCache.put(String.format(CacheConstants.CACHE_KEY_UPMS_PERMISSION_USER, username), perms);
-                        return perms;
-                    }
-                } catch (JsonProcessingException e) {
-                    log.warn("反序列化 Redis 用户权限失败, username={}", username, e);
-                }
-            }
-            return null;
-        }).subscribeOn(Schedulers.boundedElastic())
-        .flatMap(perms -> {
-            if (perms != null) {
-                return Mono.just(perms);
-            }
-            // 3. Redis 未命中，调用 Feign
-            return fetchUserPermissionsFromFeign(username);
-        });
+        return permissionCacheService.loadUserPermissions(username)
+                .flatMap(perms -> perms.contains(required)
+                        ? chain.filter(exchange)
+                        : writeErrorResponse(exchange, HttpStatus.FORBIDDEN, "权限不足"));
     }
 
-    /**
-     * 从 Feign 加载用户权限，并写入两级缓存
-     */
-    private Mono<Set<String>> fetchUserPermissionsFromFeign(String username) {
-        return Mono.fromCallable(() -> {
-            RemotePermService remotePermService = remotePermServiceProvider.getIfAvailable();
-            if (remotePermService == null) {
-                return null;
-            }
-            R<UserInfo> result = remotePermService.getUserInfo(username);
-            if (result == null || result.getCode() != 0 || result.getData() == null) {
-                return null;
-            }
-            String[] perms = result.getData().getPermissions();
-            Set<String> permissions = (perms != null && perms.length > 0)
-                    ? new HashSet<>(Arrays.asList(perms))
-                    : Collections.emptySet();
-
-            // 写入本地缓存
-            permissionCache.put(username, permissions);
-            return permissions;
-        }).subscribeOn(Schedulers.boundedElastic())
-        .onErrorResume(ex -> {
-            log.error("获取用户[{}]权限信息失败", username, ex);
-            return Mono.just(null);
-        });
-    }
-
-    /**
-     * 查找匹配的权限规则
-     */
-    private SysPermission findMatchedRule(List<SysPermission> rules, String requestPath, HttpMethod httpMethod) {
-        for (SysPermission rule : rules) {
-            if (pathMatcher.match(rule.getPath(), requestPath)) {
-                if (StrUtil.isBlank(rule.getMethod()) || rule.getMethod().equalsIgnoreCase(httpMethod.name())) {
-                    return rule;
-                }
+    private ApiRule findMatchedRule(List<ApiRule> rules, String requestPath, HttpMethod httpMethod) {
+        for (ApiRule rule : rules) {
+            if (!pathMatcher.match(rule.getPath(), requestPath)) continue;
+            if (StrUtil.isBlank(rule.getMethod())
+                    || rule.getMethod().equalsIgnoreCase(httpMethod.name())) {
+                return rule;
             }
         }
         return null;
-    }
-
-    /**
-     * 手动清除指定用户的权限缓存（本地 + Redis）
-     */
-    public void evictCache(String username) {
-        permissionCache.invalidate(username);
-        // String redisKey = REDIS_USER_PERM_PREFIX + username;
-        // redisTemplate.delete(redisKey);
-        // log.info("已清除用户[{}]的权限缓存（本地+Redis）", username);
-    }
-
-    /**
-     * 清除所有缓存（规则缓存 + 所有用户权限缓存）
-     */
-    public void evictAllCache() {
-        // 清空本地缓存
-        permissionCache.invalidateAll();
-        ruleCache.invalidateAll();
-        // 清空 Redis 规则缓存
-        // redisTemplate.delete(REDIS_RULE_KEY);
-        // 清空所有用户权限缓存（使用通配符扫描删除，建议使用 Redis SCAN 或存储时使用 hash 结构）
-        // 为了简化，这里仅删除规则，用户权限按需单独删除或设置较短的过期时间
-        // 也可以通过管理接口批量清除
-        log.info("已清除所有缓存（本地+Redis）");
     }
 
     private Mono<Void> writeErrorResponse(ServerWebExchange exchange, HttpStatus status, String msg) {

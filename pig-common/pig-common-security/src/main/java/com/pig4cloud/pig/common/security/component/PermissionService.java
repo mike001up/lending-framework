@@ -32,7 +32,7 @@ import java.util.Collection;
  * @author lengleng
  * @date 2019/2/1 接口权限判断工具
  */
-public class PermissionService {
+public class PermissionService  {
 
 	/**
 	 * 判断接口是否有任意xxx，xxx权限

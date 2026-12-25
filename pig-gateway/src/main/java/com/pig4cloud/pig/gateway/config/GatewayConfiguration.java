@@ -1,6 +1,7 @@
 package com.pig4cloud.pig.gateway.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pig4cloud.pig.gateway.filter.PigDeniedUrlGlobalFilter;
 import com.pig4cloud.pig.gateway.filter.PigAuditLogFilter;
 import com.pig4cloud.pig.gateway.filter.PigAuthenticationFilter;
 import com.pig4cloud.pig.gateway.filter.PigAuthorizationFilter;
@@ -13,7 +14,10 @@ import com.pig4cloud.pig.admin.api.feign.RemotePermService;
 import com.pig4cloud.pig.common.core.feign.RemoteLogService;
 import com.pig4cloud.pig.common.security.feign.RemoteTokenService;
 import com.pig4cloud.pig.gateway.handler.GlobalExceptionHandler;
+import com.pig4cloud.pig.gateway.support.PermissionCacheService;
+
 import org.springframework.boot.autoconfigure.http.HttpMessageConverters;
+import org.springframework.cache.CacheManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +26,10 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 
 @Configuration(proxyBeanMethods = false)
 public class GatewayConfiguration {
+	@Bean
+	public PigDeniedUrlGlobalFilter deniedUrlGlobalFilter(GatewaySecurityProperties securityProperties) {
+		return new PigDeniedUrlGlobalFilter(securityProperties);
+	}
 
 	@Bean
 	public PigRequestCleanFilter requestCleanGlobalFilter() {
@@ -49,8 +57,10 @@ public class GatewayConfiguration {
 			GatewaySecurityProperties securityProperties,
 			ObjectProvider<RemotePermService> remotePermServiceProvider,
 			RedisTemplate<String, Object> redisTemplate,
+			PermissionCacheService permissionCacheService,
+			CacheManager cacheManager,
 			ObjectMapper objectMapper) {
-		return new PigAuthorizationFilter(securityProperties, remotePermServiceProvider, redisTemplate, objectMapper);
+		return new PigAuthorizationFilter(securityProperties, remotePermServiceProvider, redisTemplate, permissionCacheService, cacheManager, objectMapper);
 	}
 
 	@Bean

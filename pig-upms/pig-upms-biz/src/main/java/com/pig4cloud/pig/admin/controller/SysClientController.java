@@ -146,8 +146,8 @@ public class SysClientController {
 		return R.ok(clientDetailsService.updateClientById(clientConverter.toEntity(clientDetails)));
 	}
 
-	@Inner
-	@RequireServiceAuth
+	// @Inner
+	// @RequireServiceAuth
 	@GetMapping("/details")
 	public R<ClientRegisteredDTO> getClientDetailsById(@RequestParam String clientId) {
 		SysOauthClientDetails client = clientDetailsService.getOne(

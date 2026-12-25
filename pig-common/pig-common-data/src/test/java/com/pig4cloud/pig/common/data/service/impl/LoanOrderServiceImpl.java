@@ -1,3 +1,5 @@
+package com.pig4cloud.pig.common.data.service.impl;
+
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;

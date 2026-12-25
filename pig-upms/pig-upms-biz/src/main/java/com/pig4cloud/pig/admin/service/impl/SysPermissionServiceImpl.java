@@ -11,7 +11,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.pig4cloud.pig.admin.api.dto.SysPermissionDTO;
+import com.pig4cloud.pig.admin.api.dto.PermissionDTO;
 import com.pig4cloud.pig.admin.api.entity.SysAction;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.admin.api.entity.SysResource;
@@ -22,6 +22,7 @@ import com.pig4cloud.pig.admin.api.vo.DataPermissionVO;
 import com.pig4cloud.pig.admin.api.vo.PermissionItemVO;
 import com.pig4cloud.pig.admin.api.vo.PermissionTreeVO;
 import com.pig4cloud.pig.admin.api.vo.PermissionVO;
+import com.pig4cloud.pig.admin.api.vo.UserPermissionVO;
 import com.pig4cloud.pig.admin.mapper.SysActionMapper;
 import com.pig4cloud.pig.admin.mapper.SysPermissionMapper;
 import com.pig4cloud.pig.admin.mapper.SysResourceMapper;
@@ -29,8 +30,9 @@ import com.pig4cloud.pig.admin.mapper.SysRolePermissionMapper;
 import com.pig4cloud.pig.admin.mapper.SysUserRoleMapper;
 import com.pig4cloud.pig.admin.service.SysPermissionService;
 import com.pig4cloud.pig.common.core.constant.CacheConstants;
+import com.pig4cloud.pig.common.core.constant.enums.DataScopeTypeEnum;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
-import com.pig4cloud.pig.common.core.data.UserPermissionVO;
+// import com.pig4cloud.pig.common.core.data.UserPermissionVO;
 import com.pig4cloud.pig.common.core.exception.ErrorCodes;
 import com.pig4cloud.pig.common.core.util.MsgUtils;
 import com.pig4cloud.pig.common.core.util.R;
@@ -47,6 +49,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -70,16 +73,23 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
 	@Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = CacheConstants.PERMISSION_CACHE, allEntries = true)
-	public int savePermission(SysPermission sysPermission) {		
-		return this.saveIfAbsent(sysPermission);
+	public Long savePermission(SysPermission sysPermission) {	
+		return this.saveIfAbsent(sysPermission).getPermissionId();
 	}
 
+    /**
+     * 查询指定所有角色的权限集合
+     * 
+     * 
+     * 
+     * @param 
+     * @return 
+     * @author Nick
+     * @date 2026-11-19
+     */    
 	@Override
-	@Cacheable(value = CacheConstants.PERMISSION_CACHE, key = "#roleId",
-           unless = "#result == null || #result.isEmpty()",
-           sync = true)
-	public List<SysPermission> findPermissionByRoleId(Long roleId) {
-		return baseMapper.listPermissionsByRoleId(roleId);
+	public List<SysPermission> findPermissionByRoleIds(List<Long> roleId) {
+		return baseMapper.listPermissionsByRoleIds(roleId);
 	}
 
 	@Override
@@ -128,26 +138,30 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
 	// }
 
 	@Override
-    @Cacheable(value = CacheConstants.PERMISSION_CACHE, key = "#roleId",
+    @Cacheable(value = CacheConstants.PERMISSION_CACHE, 
+        key = "'"+CacheConstants.PERMISSION_CACHE_ALL_PERMISSION +"'",
            unless = "#result == null || #result.isEmpty()",
            sync = true)
-	public List<SysPermissionDTO> listAuthorizeRules() {
+	public List<PermissionDTO> listAuthorizeRules() {
         return permissionMapper.listAuthorizeRules();
 	}
 
-	@Override
-	public Boolean checkPermission(Long userId, String permCode) {
-		Long count = sysUserRoleMapper.countUserPermission(userId, permCode);
+	// @Override
+	// public Boolean checkPermission(Long userId, String permCode) {
+	// 	Long count = sysUserRoleMapper.countUserPermission(userId, permCode);
 		
-		return count > 0;
-	}
+	// 	return count > 0;
+	// }
+
+	// @Override
+	// public List<Boolean> batchCheckPermission(Long userId, List<String> permCodes) {
+	// 	return permCodes.stream().map(code -> checkPermission(userId, code)).collect(Collectors.toList());
+	// }
 
 	@Override
-	public List<Boolean> batchCheckPermission(Long userId, List<String> permCodes) {
-		return permCodes.stream().map(code -> checkPermission(userId, code)).collect(Collectors.toList());
-	}
-
-	@Override
+    @Cacheable(value = CacheConstants.PERMISSION_CACHE, key = "'func_permission'",
+           unless = "#result == null || #result.isEmpty()",
+           sync = true)
     public List<PermissionTreeVO> getFuncPermissionTree() {
         // 查所有功能权限点，并填充资源名、动作名
         List<SysPermission> permissions = permissionMapper.selectList(
@@ -206,6 +220,9 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
     }
 
     @Override
+    @Cacheable(value = CacheConstants.PERMISSION_CACHE, key = "'data_permission'",
+           unless = "#result == null || #result.isEmpty()",
+           sync = true)
     public List<DataPermissionVO> listDataPermissions() {
         // 查所有 DATA 类型资源
         List<SysResource> dataResources = resourceMapper.selectList(
@@ -247,6 +264,7 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
     }
 
     @Override
+    @Cacheable(value = CacheConstants.PERMISSION_CACHE, key = "'role-perm-ids:' + #roleId", sync = true)
     public List<Long> listGrantedIds(Long roleId) {
         return rolePermissionMapper.selectList(
                 new LambdaQueryWrapper<SysRolePermission>()
@@ -255,6 +273,7 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
     }
 
     @Override
+    @CacheEvict(value = CacheConstants.PERMISSION_CACHE, key = "'role-perm-ids:' + #roleId")
     @Transactional
     public void grantToRole(Long roleId, List<Long> permissionIds) {
         // 先删后插（简单粗暴，适合权限量不大的场景）
@@ -268,21 +287,19 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
     public UserPermissionVO loadUserPermissions(Long userId) {
         List<SysPermission> permissions = permissionMapper.listByUserId(userId);
 
-        UserPermissionVO vo = new UserPermissionVO();
 
         // 1. 按钮集合（前端 v-if 用）
         Set<String> buttons = permissions.stream()
                 .filter(p -> p.getButtonCodes() != null)
                 .flatMap(p -> p.getButtonCodes().stream())
                 .collect(Collectors.toSet());
-        vo.setButtons(buttons);
 
         // 2. 权限码集合（后端 @PreAuthorize 用）
         Set<String> codes = permissions.stream()
                 .map(SysPermission::getPermissionCode)
                 .collect(Collectors.toSet());
-        vo.setPermissionCodes(codes);
 
+        
         // 3. 数据权限表名 → 范围配置
         Map<String, DataScopeConfig> dataScopes = new HashMap<>();
         for (SysPermission p : permissions) {
@@ -297,17 +314,16 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
                 }
             }
         }
-        vo.setDataScopes(dataScopes);
-
+        UserPermissionVO vo = UserPermissionVO.builder().buttons(buttons).codes(codes).dataScopes(dataScopes).build();
         return vo;
     }
 
     private int priority(DataScopeConfig s) {
         return switch (s.getScopeType()) {
-            case "ALL" -> 4;
-            case "SELF_AND_CHILD" -> 3;
-            case "SELF" -> 2;
-            case "CUSTOM" -> 1;
+            case ALL -> 4;
+            case SELF_AND_CHILD -> 3;
+            case SELF -> 2;
+            case CUSTOM -> 1;
             default -> 0;
         };
     }
@@ -319,7 +335,7 @@ public class SysPermissionServiceImpl extends BaseServiceImpl<SysPermissionMappe
     }
 
     @Override
-    public IPage<PermissionVO> selectPermissionVOPage(Page<?> page, SysPermissionDTO permissionDTO) {
+    public IPage<PermissionVO> selectPermissionVOPage(Page<?> page, PermissionDTO permissionDTO) {
         LambdaQueryWrapper<SysPermission> wrappers = Wrappers.<SysPermission>lambdaQuery()
 			.like(StrUtil.isNotBlank(permissionDTO.getPermissionCode()), SysPermission::getPermissionCode, permissionDTO.getPermissionCode())
 			.eq(permissionDTO.getResourceId() != null, SysPermission::getResourceId, permissionDTO.getResourceId())

@@ -48,13 +48,13 @@ public interface SysRoleService extends IService<SysRole> {
 	 */
 	List<SysRole> findRolesByUserId(Long userId);
 
-	/**
-	 * 根据角色ID 查询角色列表
-	 * @param roleIdList 角色ID列表
-	 * @param key 缓存key
-	 * @return
-	 */
-	List<SysRole> findRolesByRoleIds(List<Long> roleIdList, String key);
+	// /**
+	//  * 根据角色ID 查询角色列表
+	//  * @param roleIdList 角色ID列表
+	//  * @param key 缓存key
+	//  * @return
+	//  */
+	// List<SysRole> findRolesByRoleIds(List<Long> roleIdList, String key);
 
 	/**
 	 * 通过角色ID，删除角色

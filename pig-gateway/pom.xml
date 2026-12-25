@@ -63,6 +63,16 @@
         <dependency>
             <groupId>com.pig4cloud</groupId>
             <artifactId>pig-common-core</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.pig4cloud</groupId>
+            <artifactId>pig-common-cache</artifactId>
         </dependency>
         <!-- 安全工具包(InternalFeignClientConfiguration / UserInfo DTO / ServiceTokenCacheService) -->
         <dependency>
@@ -124,6 +134,11 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-json</artifactId>
             <!-- <version>5.8.35</version> -->
+        </dependency>
+        <dependency>
+            <groupId>com.pig4cloud</groupId>
+            <artifactId>pig-common-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

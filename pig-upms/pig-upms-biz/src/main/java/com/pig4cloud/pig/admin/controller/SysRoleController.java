@@ -82,46 +82,6 @@ public class SysRoleController {
 	public R<RoleVO> details(@PathVariable Long id) {
 		return R.ok(roleConverter.toVo(sysRoleService.getById(id)));
 	}
-
-	/**
-	 * 添加角色
-	 * @param sysRole 角色信息
-	 * @return success、false
-	 */
-	@SysLog("添加角色")
-	@PostMapping
-	@HasPermission("sys:role:add")
-	@CacheEvict(value = CacheConstants.ROLE_DETAILS, allEntries = true)
-	public R save(@Validated(CreateGroup.class) @RequestBody SysRoleDTO sysRole) {
-		return sysRoleService.saveRole(sysRole);
-	}
-
-	/**
-	 * 修改角色
-	 * @param sysRole 角色信息
-	 * @return success/false
-	 */
-	@SysLog("修改角色")
-	@PutMapping
-	@HasPermission("sys:role:edit")
-	@CacheEvict(value = CacheConstants.ROLE_DETAILS, allEntries = true)
-	public R update(@Validated(UpdateGroup.class) @RequestBody SysRoleDTO sysRole) {
-		return R.ok(sysRoleService.updateById(roleConverter.toEntity(sysRole)));
-	}
-
-	/**
-	 * 删除角色
-	 * @param ids
-	 * @return
-	 */
-	@SysLog("删除角色")
-	@DeleteMapping
-	@HasPermission("sys:role:del")
-	@CacheEvict(value = CacheConstants.ROLE_DETAILS, allEntries = true)
-	public R removeById(@RequestBody Long[] ids) {
-		return R.ok(sysRoleService.removeRoleByIds(ids));
-	}
-
 	/**
 	 * 分页查询角色信息
 	 * @param page 分页对象
@@ -134,43 +94,84 @@ public class SysRoleController {
 		Page<SysRole> pages = sysRoleService.page(page, Wrappers.<SysRole>lambdaQuery()
 			.like(StrUtil.isNotBlank(roleDTO.getRoleName()), SysRole::getRoleName, roleDTO.getRoleName())
 			.eq(StrUtil.isNotBlank(roleDTO.getRoleCode()), SysRole::getRoleCode, roleDTO.getRoleCode())
+			.orderByAsc(SysRole::getCreateTime)
 		);
 		IPage<RoleVO> pageVO = pages.convert(role->{
 			return roleConverter.toVo(role);
 		});
 		return R.ok(pageVO);
 	}
-
 	/**
-	 * 更新角色权限
-	 * @param role 角色对象
+	 * 添加角色
+	 * @param sysRole 角色信息
 	 * @return success、false
 	 */
-	@SysLog("更新角色权限")
-	@PutMapping("/permission")
-	@HasPermission("sys:role:perm")
-	public R saveRolePermissions(@Validated(UpdateGroup.class) @RequestBody SysRoleDTO role) {
-		return R.ok(sysRoleService.updateRolePerm(role));
+	@SysLog("添加角色")
+	@PostMapping
+	@HasPermission("sys:role:add")
+	// @CacheEvict(value = CacheConstants.ROLE_DETAILS, allEntries = true)
+	public R save(@Validated(CreateGroup.class) @RequestBody SysRoleDTO sysRole) {
+		return sysRoleService.saveRole(sysRole);
 	}
 
 	/**
-	 * 通过角色ID 查询角色列表
-	 * @param roleIdList 角色ID
+	 * 修改角色
+	 * @param sysRole 角色信息
+	 * @return success/false
+	 */
+	@SysLog("修改角色")
+	@PutMapping
+	@HasPermission("sys:role:edit")
+	// @CacheEvict(value = CacheConstants.ROLE_DETAILS, allEntries = true)
+	public R update(@Validated(UpdateGroup.class) @RequestBody SysRoleDTO sysRole) {
+		return R.ok(sysRoleService.updateById(roleConverter.toEntity(sysRole)));
+	}
+
+	/**
+	 * 删除角色
+	 * @param ids
 	 * @return
 	 */
-	@GetMapping("/getRoleList")
-	@HasPermission("sys:role:list")
-	public R<List<RoleVO>> getRoleList(@RequestBody List<Long> roleIdList) {
-		if (CollUtil.isEmpty(roleIdList)) {
-        	return R.ok(Collections.emptyList());
-    	}
-		List<SysRole> sysRoles = sysRoleService.findRolesByRoleIds(roleIdList, CollUtil.join(roleIdList, StrUtil.UNDERLINE));
-		List<RoleVO> roles = Optional.ofNullable(sysRoles).orElse(Collections.emptyList()).stream()
-			.map(role->{
-				return roleConverter.toVo(role);
-			}).collect(Collectors.toList());
-		return R.ok(roles);
+	@SysLog("删除角色")
+	@DeleteMapping
+	@HasPermission("sys:role:del")
+	// @CacheEvict(value = CacheConstants.ROLE_DETAILS, allEntries = true)
+	public R removeById(@RequestBody Long[] ids) {
+		return R.ok(sysRoleService.removeRoleByIds(ids));
 	}
+
+
+
+	// /**
+	//  * 更新角色权限
+	//  * @param role 角色对象
+	//  * @return success、false
+	//  */
+	// @SysLog("更新角色权限")
+	// @PutMapping("/permission")
+	// @HasPermission("sys:role:perm")
+	// public R saveRolePermissions(@Validated(UpdateGroup.class) @RequestBody SysRoleDTO role) {
+	// 	return R.ok(sysRoleService.updateRolePerm(role));
+	// }
+
+	// /**
+	//  * 通过角色ID 查询角色列表
+	//  * @param roleIdList 角色ID
+	//  * @return
+	//  */
+	// @GetMapping("/getRoleList")
+	// @HasPermission("sys:role:list")
+	// public R<List<RoleVO>> getRoleList(@RequestBody List<Long> roleIdList) {
+	// 	if (CollUtil.isEmpty(roleIdList)) {
+    //     	return R.ok(Collections.emptyList());
+    // 	}
+	// 	List<SysRole> sysRoles = sysRoleService.findRolesByRoleIds(roleIdList, CollUtil.join(roleIdList, StrUtil.UNDERLINE));
+	// 	List<RoleVO> roles = Optional.ofNullable(sysRoles).orElse(Collections.emptyList()).stream()
+	// 		.map(role->{
+	// 			return roleConverter.toVo(role);
+	// 		}).collect(Collectors.toList());
+	// 	return R.ok(roles);
+	// }
 
 	/**
 	 * 将角色赋予制定用户

@@ -4,6 +4,7 @@ import com.pig4cloud.pig.admin.api.entity.RoleDataScope;
 import com.pig4cloud.pig.admin.mapper.RoleDataScopeMapper;
 import com.pig4cloud.pig.admin.mapper.SysUserHierarchyMapper;
 import com.pig4cloud.pig.admin.mapper.SysUserQueryMapper;
+import com.pig4cloud.pig.common.core.constant.enums.DataScopeTypeEnum;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 import com.pig4cloud.pig.common.core.data.DataScopeProvider;
 import lombok.RequiredArgsConstructor;
@@ -65,12 +66,12 @@ public class UpmsDataScopeProvider implements DataScopeProvider {
         return sysUserQueryMapper.listUsernamesByIds(ids);
     }
 
-    private int priority(String scopeType) {
+    private int priority(DataScopeTypeEnum scopeType) {
         return switch (scopeType) {
-            case "ALL" -> 4;
-            case "SELF_AND_CHILD" -> 3;
-            case "SELF" -> 2;
-            case "CUSTOM" -> 1;
+            case ALL -> 4;
+            case SELF_AND_CHILD -> 3;
+            case SELF -> 2;
+            case CUSTOM -> 1;
             default -> 0;
         };
     }

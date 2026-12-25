@@ -91,10 +91,10 @@ public interface CommonConstants {
 	 * 请求开始时间
 	 */
 	String REQUEST_START_TIME = "REQUEST-START-TIME";
-	/**
-	 * 网关转发的用户请求client
-	 */
-	String GATEWAY_CLIENT_ATTR = "gateway_client_id";
+	// /**
+	//  * 网关转发的用户请求client
+	//  */
+	// String GATEWAY_CLIENT_ATTR = "gateway_client_id";
 
 	/**
 	 * 请求头 语言传参
@@ -116,7 +116,7 @@ public interface CommonConstants {
 	/**
 	 * 请求头传参对象
 	 */
-	String CLIENT = "client_id";
+	// String CLIENT = "x-client_id";
 	/**
 	 * 后台
 	 */

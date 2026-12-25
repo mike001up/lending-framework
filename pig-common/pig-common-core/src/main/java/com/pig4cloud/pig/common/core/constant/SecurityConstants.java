@@ -125,7 +125,7 @@ public interface SecurityConstants {
 	/**
 	 * 客户端ID
 	 */
-	String CLIENT_ID = "clientId";
+	String CLIENT_ID = "X-Client-Id";
 
 	/**
 	 * 短信登录 参数名称
@@ -181,7 +181,7 @@ public interface SecurityConstants {
     String TOKEN_PAY_LOAD_USERID   = "user_id";
     String TOKEN_PAY_LOAD_USERNAME = "username";
 	String TOKEN_PAY_LOAD_USER_INFO = "user_info";
-	// 自定义请求头常量（用于向下游传递用户信息）
+	// 自定义请求头常量（用于接收外部请求头）
     String HEADER_USER_ID = "X-User-Id";
 	String HEADER_USERNAME = "X-Username";
 	String HEADER_PRINCIPAL = "X-Principal";
@@ -189,14 +189,22 @@ public interface SecurityConstants {
 	String HEADER_GRANT_TYPE = "X-Grant-Type";
 	String HEADER_CLIENT_ID = "X-Client-Id";
 
-	//----------------------------gateway
+	//----------------------------自定义请求头常量（用于向下游传递用户信息）
+	String GATEWAY_HEADER_CLIENT_ATTR = "Gateway-Client-Id";
+	
 	String REDIS_KEY_IP_LIMIT_RESULT = "gateway:ip_limit:result:%s_%s";
+	/**
+	 * 服务令牌缓存 key，占位符为逻辑 clientKey 
+	 */
+	public static final String REDIS_KEY_SERVICE_TOKEN = "pig:service_token:%s";
+	
 
 	//----------------------------auth
 	String 	REDIS_KEY_AUTH_LOGIN_FAILURE_KEY = "auth:login:failure:%s";
 	Integer AUTH_LOGIN_MAX_FAILURES = 5;
     Integer AUTH_LOGIN_LOCK_MINUTES = 1;      // 锁定 1 小时
     Integer AUTH_LOGIN_WINDOW_MINUTES = 10;    // 10 分钟窗口
+
 
 
 }

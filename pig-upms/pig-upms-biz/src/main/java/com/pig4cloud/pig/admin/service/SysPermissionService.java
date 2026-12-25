@@ -5,7 +5,7 @@ import cn.hutool.core.lang.tree.TreeNode;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.pig4cloud.pig.admin.api.dto.SysPermissionDTO;
+import com.pig4cloud.pig.admin.api.dto.PermissionDTO;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.admin.api.vo.DataPermissionVO;
 import com.pig4cloud.pig.admin.api.vo.PermissionTreeVO;
@@ -19,9 +19,9 @@ import java.util.List;
 
 public interface SysPermissionService extends IBaseService<SysPermission> {
 
-	int savePermission(SysPermission sysPermission);
+	Long savePermission(SysPermission sysPermission);
 
-	List<SysPermission> findPermissionByRoleId(Long roleId);
+	List<SysPermission> findPermissionByRoleIds(List<Long> roleIds);
 
 	R removePermissionById(Long id);
 
@@ -29,11 +29,11 @@ public interface SysPermissionService extends IBaseService<SysPermission> {
 
 	// List<TreeNode<Long>> treePermission(Long parentId, String name);
 
-	List<SysPermissionDTO> listAuthorizeRules();
+	List<PermissionDTO> listAuthorizeRules();
 
-	Boolean checkPermission(Long userId, String permCode);
+	// Boolean checkPermission(Long userId, String permCode);
 
-	List<Boolean> batchCheckPermission(Long userId, List<String> permCodes);
+	// List<Boolean> batchCheckPermission(Long userId, List<String> permCodes);
 
 	/** 功能权限授权树：按菜单+动作聚合成权限点 */
     List<PermissionTreeVO> getFuncPermissionTree();
@@ -53,7 +53,7 @@ public interface SysPermissionService extends IBaseService<SysPermission> {
     /** 数据权限查询：返回某用户对某表的 scope 配置 */
     DataScopeConfig findDataScopeForTable(Long userId, String tableName);
 
-    IPage<PermissionVO> selectPermissionVOPage(Page<?> page, SysPermissionDTO permissionDTO);
+    IPage<PermissionVO> selectPermissionVOPage(Page<?> page, PermissionDTO permissionDTO);
 
     PermissionVO queryPermissionVOById(Long id);
 

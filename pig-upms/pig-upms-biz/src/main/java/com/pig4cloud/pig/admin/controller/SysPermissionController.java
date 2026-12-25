@@ -3,13 +3,14 @@ package com.pig4cloud.pig.admin.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pig4cloud.pig.admin.api.dto.GrantDTO;
-import com.pig4cloud.pig.admin.api.dto.SysPermissionDTO;
+import com.pig4cloud.pig.admin.api.dto.PermissionDTO;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.admin.api.vo.DataPermissionVO;
 import com.pig4cloud.pig.admin.api.vo.PermissionTreeVO;
 import com.pig4cloud.pig.admin.api.vo.PermissionVO;
 import com.pig4cloud.pig.admin.convertor.PermissionConverter;
 import com.pig4cloud.pig.admin.service.SysPermissionService;
+import com.pig4cloud.pig.admin.service.SysRoleService;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.core.validation.group.CreateGroup;
 import com.pig4cloud.pig.common.core.validation.group.UpdateGroup;
@@ -37,6 +38,7 @@ public class SysPermissionController {
 
 	private final SysPermissionService permissionService;
 	private final PermissionConverter permissionConverter;
+	private final SysRoleService roleService;
 
 	/**
 	 * 权限点 详情
@@ -61,7 +63,7 @@ public class SysPermissionController {
 	 */
 	@GetMapping("/pages")
 	@HasPermission("upms:permission:page")
-	public R<IPage<PermissionVO>> pages(Page page, SysPermissionDTO permissionDTO) {		
+	public R<IPage<PermissionVO>> pages(Page page, PermissionDTO permissionDTO) {		
 		IPage<PermissionVO> pageVO = permissionService.selectPermissionVOPage(page, permissionDTO);
 		return R.ok(pageVO);
 	}
@@ -76,8 +78,8 @@ public class SysPermissionController {
 	@SysLog("新增权限")
 	@PostMapping
 	@HasPermission("upms:permission:add")
-	public R save(@Validated(CreateGroup.class) @RequestBody SysPermissionDTO sysPermission) {
-		int susRec = permissionService.savePermission(permissionConverter.toEntity(sysPermission));
+	public R save(@Validated(CreateGroup.class) @RequestBody PermissionDTO sysPermission) {
+		Long susRec = permissionService.savePermission(permissionConverter.toEntity(sysPermission));
 		return susRec > 0?R.ok() : R.failed();
 	}
 	/**
@@ -106,31 +108,26 @@ public class SysPermissionController {
 	@SysLog("更新权限点")
 	@PutMapping
 	@HasPermission("upms:permission:edit")
-	public R update(@Validated(UpdateGroup.class) @RequestBody SysPermissionDTO sysPermission) {
+	public R update(@Validated(UpdateGroup.class) @RequestBody PermissionDTO sysPermission) {
 		SysPermission permission = permissionConverter.toEntity(sysPermission);
 		return R.ok(permissionService.updatePermissionById(permission));
 	}
 
+	/**
+	 * 获取所有权限点
+	 * 鉴权网关调用
+	 * 
+	 * @param 
+	 * @return 
+	 * @author Nick
+	 * @date 2026-11-19
+	 */	
 	@Inner
 	@RequireServiceAuth
 	@GetMapping("/authorize-rules")
-	public R<List<SysPermissionDTO>> getAuthorizeRules() {
+	public R<List<PermissionDTO>> getAuthorizeRules() {
 		return R.ok(permissionService.listAuthorizeRules());
 	}
-
-	@Inner
-	@RequireServiceAuth
-	@GetMapping("/check/{userId}/{permCode}")
-	@HasPermission("upms:permission:check")
-	public R checkPermission(@PathVariable("userId")Long userId, @PathVariable("permCode")String permCode) {
-		return R.ok(permissionService.checkPermission(userId, permCode));
-	}
-
-	// @PostMapping("/batch-check")
-	// public R batchCheckPermission(@RequestBody BatchCheckPermissionDTO dto) {
-	// 	return R.ok(sysPermissionService.batchCheckPermission(dto.getUserId(), dto.getPermCodes()));
-	// }
-
 	/**
 	 * 功能权限树（授权界面 Tab 1）
 	 * 
@@ -140,6 +137,7 @@ public class SysPermissionController {
 	 * @date 2026-11-08
 	 */	
     @GetMapping("/func-tree")
+	@HasPermission("upms:permission:func-tree")
     public R<List<PermissionTreeVO>> funcTree() {
         return R.ok(permissionService.getFuncPermissionTree());
     }
@@ -152,6 +150,7 @@ public class SysPermissionController {
 	 * @date 2026-11-09
 	 */	
     @GetMapping("/data-list")
+	@HasPermission("upms:permission:data-list")
     public R<List<DataPermissionVO>> dataList() {
         return R.ok(permissionService.listDataPermissions());
     }
@@ -163,12 +162,14 @@ public class SysPermissionController {
 	 * 
 	 */
     @GetMapping("/role/{roleId}/granted")
+	@HasPermission("upms:permission:role:granted")
     public R<List<Long>> granted(@PathVariable Long roleId) {
         return R.ok(permissionService.listGrantedIds(roleId));
     }
 
     /** 保存角色授权 */
     @PostMapping("/role/{roleId}/grant")
+	@HasPermission("upms:permission:role:grant")
     public R grant(@PathVariable Long roleId, @RequestBody GrantDTO dto) {
         permissionService.grantToRole(roleId, dto.getPermissionIds());
         return R.ok();

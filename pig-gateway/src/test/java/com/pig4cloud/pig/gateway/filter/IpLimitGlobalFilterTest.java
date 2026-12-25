@@ -67,7 +67,7 @@ class PigIpLimitFilterTest {
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
                         .header(SecurityConstants.HEADER_USERNAME, SecurityConstants.ADMIN)
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, "test-client")
+                        .header(SecurityConstants.HEADER_CLIENT_ID, "test-client")
                         .remoteAddress(new InetSocketAddress("192.168.1.1", 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
@@ -99,7 +99,7 @@ class PigIpLimitFilterTest {
         String remoteIp = "192.168.1.1";
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
@@ -116,7 +116,7 @@ class PigIpLimitFilterTest {
         reset(chain);
         MockServerWebExchange exchange2 = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         when(chain.filter(any())).thenReturn(Mono.empty());
         filter.filter(exchange2, chain).block();
@@ -135,7 +135,7 @@ class PigIpLimitFilterTest {
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
 
@@ -146,7 +146,7 @@ class PigIpLimitFilterTest {
         // 第二次调用，缓存命中，仍然返回403
         MockServerWebExchange exchange2 = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         filter.filter(exchange2, chain).block();
         assertEquals(HttpStatus.FORBIDDEN, exchange2.getResponse().getStatusCode());
@@ -163,7 +163,7 @@ class PigIpLimitFilterTest {
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
@@ -183,7 +183,7 @@ class PigIpLimitFilterTest {
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
 
@@ -200,7 +200,7 @@ class PigIpLimitFilterTest {
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, "test-client")
+                        .header(SecurityConstants.HEADER_CLIENT_ID, "test-client")
                         .remoteAddress(new InetSocketAddress("192.168.1.1", 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
 
@@ -218,7 +218,7 @@ class PigIpLimitFilterTest {
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(CommonConstants.GATEWAY_CLIENT_ATTR, clientId)
+                        .header(SecurityConstants.HEADER_CLIENT_ID, clientId)
                         .remoteAddress(new InetSocketAddress(remoteIp, 1234)).build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
 

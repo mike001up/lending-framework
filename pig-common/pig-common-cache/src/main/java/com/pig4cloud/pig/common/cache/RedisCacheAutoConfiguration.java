@@ -12,6 +12,7 @@ import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.RedisSerializer;
 
 import java.time.Duration;
+import java.util.Map;
 
 @AutoConfiguration(before = RedisAutoConfiguration.class)
 public class RedisCacheAutoConfiguration {
@@ -27,16 +28,14 @@ public class RedisCacheAutoConfiguration {
         // 使用 RedisCacheWriter 构建，以便支持 transactionAware
         RedisCacheWriter cacheWriter = RedisCacheWriter.nonLockingRedisCacheWriter(connectionFactory);
 
-        return new RedisAutoCacheManager(
+        // 不再用匿名子类，直接实例化 + setter
+        RedisAutoCacheManager manager = new RedisAutoCacheManager(
                 cacheWriter,
                 config,
-                null, // 预定义的缓存配置，可传 null
-                true  // allowInFlightCacheCreation
-        ) {
-            // 关键：在构建后立即启用事务感知
-            {
-                setTransactionAware(true);
-            }
-        };
+                Map.of(),     // ← null 改成 Map.of()（上一轮的修复保留）
+                true
+        );
+        manager.setTransactionAware(true);
+        return manager;
     }
 }

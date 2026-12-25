@@ -116,5 +116,10 @@ public interface ErrorCodes {
 	 * clients 不存在，但是实际必要
 	 */
 	String SYS_CLIENTS_NON_EXISTING = "sys.clients.non.existing";
+	/**
+	 * 请求url 无效,
+	 * 网关黑名单校验
+	 */
+	String SYS_AUTH_PATH_UNAVAILABLE = "sys.path.not.exists";
 
 }

@@ -5,7 +5,7 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.annotation.*;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
-import com.pig4cloud.pig.common.core.data.ApiConfig;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 import com.pig4cloud.pig.common.mybatis.base.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -36,7 +36,7 @@ public class SysPermission extends BaseEntity implements Serializable {
 
     @TableField(typeHandler = JacksonTypeHandler.class)
     @Schema(description = "后端API配置")
-    private List<ApiConfig> apiConfigs;
+    private List<ApiRule> apiConfigs;
 
     @TableField(typeHandler = JacksonTypeHandler.class)
     @Schema(description = "数据权限配置")

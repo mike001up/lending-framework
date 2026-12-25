@@ -1,5 +1,6 @@
 package com.pig4cloud.pig.admin.api.feign;
 
+import com.pig4cloud.pig.admin.api.dto.PermissionDTO;
 import com.pig4cloud.pig.admin.api.dto.UserInfo;
 import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.common.core.annotation.InternalFeign;
@@ -16,8 +17,8 @@ import java.util.List;
 public interface RemotePermService {
 
 	@InternalFeign
-	@GetMapping("/permission/authorize-rules")
-	R<List<SysPermission>> getAuthorizeRules();
+	@GetMapping("/permissions/authorize-rules")
+	R<List<PermissionDTO>> getAuthorizeRules();
 
 	@NoToken
 	@GetMapping("/user/info/{username}")

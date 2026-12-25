@@ -1,4 +1,4 @@
-package com.pig4cloud.pig.common.core.data;
+package com.pig4cloud.pig.admin.api.dto;
 
 import lombok.Data;
 import java.io.Serializable;

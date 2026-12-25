@@ -3,6 +3,8 @@ package com.pig4cloud.pig.common.mybatis.base;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.pig4cloud.pig.common.core.exception.CheckedException;
+
 import org.springframework.dao.DuplicateKeyException;
 
 /**
@@ -26,21 +28,16 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T>
      * 唯一键不存在则插入，返回 1。
      * 并发场景下由数据库唯一索引兜底，落败方返回 0。
      */
-    public int saveIfAbsent(T entity) {
-        // 1. 先查：绝大多数"已存在"场景在这里直接返回，零异常开销
-        Long count = baseMapper.selectCount(buildUniqueKeyWrapper(entity));
-        if (count != null && count > 0) {
-            return 0;
+    public T saveIfAbsent(T entity) {
+        T existing = baseMapper.selectOne(buildUniqueKeyWrapper(entity));
+        if (existing != null) {
+            throw new CheckedException("记录已经存在");  // 或自定义异常
         }
-
-        // 2. 不存在则插入；并发下若被抢先，靠唯一索引 + 异常兜底
         try {
             baseMapper.insert(entity);
-            return 1;
+            return entity;                          // MP 已回填 ID
         } catch (DuplicateKeyException e) {
-            // 其他线程/事务已经插入，本次视为"已存在"
-            onDuplicateKey(entity, e);
-            return 0;
+           throw new CheckedException("记录已经存在");    // 并发落败也抛
         }
     }
 

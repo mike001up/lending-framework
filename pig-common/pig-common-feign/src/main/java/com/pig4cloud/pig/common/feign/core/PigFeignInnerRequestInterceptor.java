@@ -1,13 +1,10 @@
 package com.pig4cloud.pig.common.feign.core;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.pig4cloud.pig.common.core.annotation.InternalFeign;
-import com.pig4cloud.pig.common.core.constant.CommonConstants;
 import com.pig4cloud.pig.common.core.constant.SecurityConstants;
 import com.pig4cloud.pig.common.core.service.ServiceTokenCacheService;
 import com.pig4cloud.pig.common.feign.annotation.NoToken;
-// import com.pig4cloud.pig.common.security.service.ServiceTokenCacheService;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import lombok.extern.slf4j.Slf4j;
@@ -48,10 +45,13 @@ public class PigFeignInnerRequestInterceptor implements RequestInterceptor, Orde
 			template.header(SecurityConstants.FROM, SecurityConstants.FROM_IN);
 
 			ServiceTokenCacheService tokenCacheService = tokenCacheServiceProvider.getIfAvailable();
-			if (tokenCacheService != null
-					&& !template.headers().containsKey(SecurityConstants.SERVICE_AUTHORIZATION)) {
-				String serviceToken = tokenCacheService.getOrRefreshToken();
-				if (StrUtil.isNotBlank(serviceToken)) {
+        	String serviceToken = tokenCacheService == null ? null : tokenCacheService.getOrRefreshToken();
+			if (StrUtil.isBlank(serviceToken)) {
+            	// 拿不到 token 就不加 from 头，避免下游看到 from=Y 但没 token 的矛盾状态
+            	log.warn("未获取到服务令牌，跳过内部认证头: url={}", template.url());
+			} else {
+				template.header(SecurityConstants.FROM, SecurityConstants.FROM_IN);
+				if (!template.headers().containsKey(SecurityConstants.SERVICE_AUTHORIZATION)) {
 					template.header(SecurityConstants.SERVICE_AUTHORIZATION, "Bearer " + serviceToken);
 				}
 			}
@@ -59,18 +59,6 @@ public class PigFeignInnerRequestInterceptor implements RequestInterceptor, Orde
 		log.debug("Feign request: {} {}, headers: {}", template.method(), template.url(), template.headers());
 	}
 
-	// private String resolveClientFromCurrentRequest() {
-	// 	try {
-	// 		ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-	// 		if (attrs != null) {
-	// 			return attrs.getRequest().getHeader(CommonConstants.CLIENT);
-	// 		}
-	// 	}
-	// 	catch (Exception ex) {
-	// 		log.warn("获取当前请求 client header 失败", ex);
-	// 	}
-	// 	return null;
-	// }
 
 	@Override
 	public int getOrder() {

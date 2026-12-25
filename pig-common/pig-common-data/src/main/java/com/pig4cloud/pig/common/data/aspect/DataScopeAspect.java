@@ -1,5 +1,6 @@
 package com.pig4cloud.pig.common.data.aspect;
 
+import com.pig4cloud.pig.common.core.constant.enums.DataScopeTypeEnum;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 import com.pig4cloud.pig.common.core.data.DataScopeProvider;
 import com.pig4cloud.pig.common.data.annotation.DataScope;
@@ -70,9 +71,9 @@ public class DataScopeAspect {
         }
 
         return switch (config.getScopeType()) {
-            case "ALL" -> "1=1";
+            case ALL -> "1=1";
 
-            case "SELF" -> {
+            case SELF -> {
                 // 根据 owner_column 决定取 userId 还是 username
                 String value = USER_ID_COLUMN.equals(ownerCol)
                         ? String.valueOf(user.getId())
@@ -80,7 +81,7 @@ public class DataScopeAspect {
                 yield prefix + ownerCol + " = " + wrap(value);
             }
 
-            case "SELF_AND_CHILD" -> {
+            case SELF_AND_CHILD -> {
                 String hierarchyType = StringUtils.hasText(config.getHierarchyType())
                         ? config.getHierarchyType() : "org";
                 List<String> values = provider.listOwnerValues(
@@ -96,7 +97,7 @@ public class DataScopeAspect {
                         + ")";
             }
 
-            case "CUSTOM" -> StringUtils.hasText(config.getCustomSql())
+            case CUSTOM -> StringUtils.hasText(config.getCustomSql())
                     ? config.getCustomSql() : "1=0";
 
             default -> {

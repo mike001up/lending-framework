@@ -3,6 +3,7 @@ package com.pig4cloud.pig.admin.api.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.pig4cloud.pig.common.core.constant.enums.DataScopeTypeEnum;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -23,7 +24,7 @@ public class RoleDataScope {
 
     private Long roleId;
     private String businessTable;
-    private String scopeType;
+    private DataScopeTypeEnum scopeType;
     private String ownerColumn;
     private String hierarchyType;
     private String customSql;

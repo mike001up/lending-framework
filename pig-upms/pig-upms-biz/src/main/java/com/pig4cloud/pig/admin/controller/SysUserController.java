@@ -47,6 +47,7 @@ import com.pig4cloud.pig.admin.service.SysUserHierarchyService;
 import com.pig4cloud.pig.admin.service.SysUserRoleService;
 import com.pig4cloud.pig.admin.service.SysUserService;
 import com.pig4cloud.pig.common.core.constant.CommonConstants;
+// import com.pig4cloud.pig.common.core.data.UserPermissionVO;
 import com.pig4cloud.pig.common.core.exception.ErrorCodes;
 import com.pig4cloud.pig.common.core.util.MsgUtils;
 import com.pig4cloud.pig.common.core.util.R;
@@ -71,9 +72,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -128,15 +132,15 @@ public class SysUserController {
         .flatMap(List::stream)
         .map(SysRole::getRoleId)
         .collect(Collectors.toList());
-		List<SysPermission> permissions = rolePermissionService.selectGrantPermission(user.getUserId());
-		List<String> persmissionCodes = Stream.ofNullable(permissions)
-        .flatMap(List::stream)
-        .map(SysPermission::getPermCode)
-        .collect(Collectors.toList());
+		UserPermissionVO permissions = permissionService.loadUserPermissions(user.getUserId());
+		
+		List<String> permissionCodes = permissions.getCodes() == null
+        ? Collections.emptyList()
+        : new ArrayList<>(permissions.getCodes());
 		PigUserDTO pigUser = userConverter.toPigUserVO(user);
 		pigUser.setTenantId(maxDepthHierarchy == null?null:maxDepthHierarchy.getAncestor());
 		pigUser.setRoles(roleIds);
-		pigUser.setPermissions(persmissionCodes);
+		pigUser.setPermissions(permissionCodes);
 		return R.ok(pigUser);
 	}
 

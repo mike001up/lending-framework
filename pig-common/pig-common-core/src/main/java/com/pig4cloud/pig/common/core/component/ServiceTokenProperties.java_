@@ -1,0 +1,24 @@
+// package com.pig4cloud.pig.common.core.component;
+
+// import lombok.Data;
+// import org.springframework.boot.context.properties.ConfigurationProperties;
+// import org.springframework.stereotype.Component;
+
+
+// @Data
+// @Component
+// @ConfigurationProperties(prefix = "pigx.service-token")
+// public class ServiceTokenProperties {
+
+//     /** 当前服务自己的 OAuth2 client_id */
+//     private String clientId;
+
+//     /** 当前服务自己的 OAuth2 client_secret */
+//     private String clientSecret;
+
+//     /** 令牌端点路径（相对），预留，当前 Feign 注解已固定 /oauth2/token */
+//     private String tokenUri = "/oauth2/token";
+
+//     /** 申请的 scope，默认 server */
+//     private String scope = "server";
+// }

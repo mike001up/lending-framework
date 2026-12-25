@@ -155,14 +155,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
 		// 设置权限列表（menu.permission）
 		Set<String> permissions = new HashSet<>();
-		roleIds.forEach(roleId -> {
-			List<String> permissionList = sysPermissionService.findPermissionByRoleId(roleId)
+		List<String> permissionList = sysPermissionService.findPermissionByRoleIds(roleIds)
 				.stream()
-				.filter(perm -> StrUtil.isNotEmpty(perm.getPermission()))
-				.map(SysPermission::getPermission)
+				.filter(perm -> StrUtil.isNotEmpty(perm.getPermissionCode()))
+				.map(SysPermission::getPermissionCode)
 				.collect(Collectors.toList());
 			permissions.addAll(permissionList);
-		});
 		userInfo.setPermissions(ArrayUtil.toArray(permissions, String.class));
 		return userInfo;
 	}

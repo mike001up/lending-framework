@@ -1,57 +1,59 @@
 package com.pig4cloud.pig.gateway.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pig4cloud.pig.admin.api.dto.UserInfo;
-import com.pig4cloud.pig.admin.api.entity.SysPermission;
-import com.pig4cloud.pig.common.core.constant.SecurityConstants;
-import com.pig4cloud.pig.common.core.util.R;
-import com.pig4cloud.pig.gateway.config.GatewaySecurityProperties;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
 import com.pig4cloud.pig.admin.api.feign.RemotePermService;
+import com.pig4cloud.pig.common.core.constant.SecurityConstants;
+import com.pig4cloud.pig.gateway.config.GatewaySecurityProperties;
+import com.pig4cloud.pig.gateway.support.PermissionCacheService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.cache.CacheManager;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class PigAuthorizationFilterTest {
 
-    private RemotePermService remotePermService;
-    private ObjectProvider<RemotePermService> remotePermServiceProvider;
     private GatewaySecurityProperties securityProperties;
-    private RedisTemplate<String, Object> redisTemplate;
-    private ObjectMapper objectMapper;
+    private PermissionCacheService permissionCacheService;
     private PigAuthorizationFilter filter;
 
     @BeforeEach
     void setUp() {
-        remotePermService = mock(RemotePermService.class);
-        remotePermServiceProvider = mock(ObjectProvider.class);
-        when(remotePermServiceProvider.getIfAvailable()).thenReturn(remotePermService);
-
         securityProperties = new GatewaySecurityProperties();
         securityProperties.setAuthorizeEnabled(true);
         securityProperties.setPermissionCacheTtlMs(300000);
         securityProperties.setPermissionCacheMaxSize(1000);
 
-        redisTemplate = mock(RedisTemplate.class);
-        objectMapper = mock(ObjectMapper.class);
+        permissionCacheService = mock(PermissionCacheService.class);
 
-        filter = new PigAuthorizationFilter(securityProperties, remotePermServiceProvider, redisTemplate, objectMapper);
+        // 以下 4 个依赖只为满足 6 参构造签名，filter 内部已不使用，不需要打桩
+        ObjectProvider<RemotePermService> permServiceProvider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked")
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        CacheManager cacheManager = mock(CacheManager.class);
+        ObjectMapper objectMapper = mock(ObjectMapper.class);
+
+        filter = new PigAuthorizationFilter(
+                securityProperties, permServiceProvider, redisTemplate,
+                permissionCacheService, cacheManager, objectMapper);
     }
+
+    // ---------- 基础分支 ----------
 
     @Test
     void getOrder_returnsAuthorizationOrder() {
@@ -61,17 +63,16 @@ class PigAuthorizationFilterTest {
     @Test
     void filter_authorizeDisabled_passesThrough() {
         securityProperties.setAuthorizeEnabled(false);
-        filter = new PigAuthorizationFilter(securityProperties, remotePermServiceProvider, redisTemplate, objectMapper);
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info").build());
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
 
-        Mono<Void> result = filter.filter(exchange, chain);
-        StepVerifier.create(result).verifyComplete();
+        StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
+
         verify(chain, times(1)).filter(any());
-        verify(remotePermService, never()).getAuthorizeRules();
+        verify(permissionCacheService, never()).loadRules();
     }
 
     @Test
@@ -82,10 +83,10 @@ class PigAuthorizationFilterTest {
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any())).thenReturn(Mono.empty());
 
-        Mono<Void> result = filter.filter(exchange, chain);
-        StepVerifier.create(result).verifyComplete();
+        StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
+
         verify(chain, times(1)).filter(any());
-        verify(remotePermService, never()).getAuthorizeRules();
+        verify(permissionCacheService, never()).loadRules();
     }
 
     @Test
@@ -98,20 +99,18 @@ class PigAuthorizationFilterTest {
 
         assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
         verify(chain, never()).filter(any());
+        verify(permissionCacheService, never()).loadRules();
     }
+
+    // ---------- 规则匹配分支 ----------
 
     @Test
     void filter_adminUser_doesNotSkipAuth() {
-        // 移除了 admin 硬编码跳过，所以 admin 也需要权限校验
-        SysPermission rule = new SysPermission();
-        rule.setPath("/admin/**");
-        rule.setMethod(null);
-        rule.setPermission("admin_perm");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
-
-        UserInfo userInfo = new UserInfo();
-        userInfo.setPermissions(new String[]{"admin_perm"});
-        when(remotePermService.getUserInfo("admin")).thenReturn(R.ok(userInfo));
+        // 没有 admin 硬编码跳过，admin 也需要权限校验
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule(null, "/admin/**", "admin_perm"))));
+        when(permissionCacheService.loadUserPermissions("admin"))
+                .thenReturn(Mono.just(Set.of("admin_perm")));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -122,17 +121,14 @@ class PigAuthorizationFilterTest {
         filter.filter(exchange, chain).block();
 
         verify(chain, times(1)).filter(any());
-        verify(remotePermService, times(1)).getAuthorizeRules();
-        verify(remotePermService, times(1)).getUserInfo("admin");
+        verify(permissionCacheService, times(1)).loadRules();
+        verify(permissionCacheService, times(1)).loadUserPermissions("admin");
     }
 
     @Test
     void filter_noMatchingRule_passesThrough() {
-        SysPermission rule = new SysPermission();
-        rule.setPath("/code/**");
-        rule.setMethod(null);
-        rule.setPermission("codegen_view");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule(null, "/code/**", "codegen_view"))));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -143,17 +139,14 @@ class PigAuthorizationFilterTest {
         filter.filter(exchange, chain).block();
 
         verify(chain, times(1)).filter(any());
-        verify(remotePermService, times(1)).getAuthorizeRules();
-        verify(remotePermService, never()).getUserInfo(any());
+        verify(permissionCacheService, times(1)).loadRules();
+        verify(permissionCacheService, never()).loadUserPermissions(any());
     }
 
     @Test
     void filter_matchingRuleWithEmptyPermission_passesThrough() {
-        SysPermission rule = new SysPermission();
-        rule.setPath("/admin/**");
-        rule.setMethod(null);
-        rule.setPermission("");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule(null, "/admin/**", ""))));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -164,21 +157,36 @@ class PigAuthorizationFilterTest {
         filter.filter(exchange, chain).block();
 
         verify(chain, times(1)).filter(any());
-        verify(remotePermService, times(1)).getAuthorizeRules();
-        verify(remotePermService, never()).getUserInfo(any());
+        verify(permissionCacheService, times(1)).loadRules();
+        verify(permissionCacheService, never()).loadUserPermissions(any());
     }
 
     @Test
-    void filter_userHasPermission_passesThrough() {
-        SysPermission rule = new SysPermission();
-        rule.setPath("/admin/**");
-        rule.setMethod(null);
-        rule.setPermission("sys_user_view");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
+    void filter_httpMethodMatching() {
+        // 规则只匹配 POST，GET 请求应不匹配，直接放行
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule("POST", "/admin/**", "sys_user_add"))));
 
-        UserInfo userInfo = new UserInfo();
-        userInfo.setPermissions(new String[]{"sys_user_view", "sys_dept_view"});
-        when(remotePermService.getUserInfo("normal")).thenReturn(R.ok(userInfo));
+        MockServerWebExchange exchange = MockServerWebExchange
+                .from(MockServerHttpRequest.get("/admin/user/info")
+                        .header(SecurityConstants.HEADER_USERNAME, "normal").build());
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+        when(chain.filter(any())).thenReturn(Mono.empty());
+
+        filter.filter(exchange, chain).block();
+
+        verify(chain, times(1)).filter(any());
+        verify(permissionCacheService, never()).loadUserPermissions(any());
+    }
+
+    // ---------- 权限校验分支 ----------
+
+    @Test
+    void filter_userHasPermission_passesThrough() {
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule(null, "/admin/**", "sys_user_view"))));
+        when(permissionCacheService.loadUserPermissions("normal"))
+                .thenReturn(Mono.just(Set.of("sys_user_view", "sys_dept_view")));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -193,15 +201,10 @@ class PigAuthorizationFilterTest {
 
     @Test
     void filter_userLacksPermission_returns403() {
-        SysPermission rule = new SysPermission();
-        rule.setPath("/admin/**");
-        rule.setMethod(null);
-        rule.setPermission("sys_user_del");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
-
-        UserInfo userInfo = new UserInfo();
-        userInfo.setPermissions(new String[]{"sys_user_view"});
-        when(remotePermService.getUserInfo("normal")).thenReturn(R.ok(userInfo));
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule(null, "/admin/**", "sys_user_del"))));
+        when(permissionCacheService.loadUserPermissions("normal"))
+                .thenReturn(Mono.just(Set.of("sys_user_view")));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -214,15 +217,12 @@ class PigAuthorizationFilterTest {
         verify(chain, never()).filter(any());
     }
 
-    @Test
-    void filter_getUserInfoFails_returns403() {
-        SysPermission rule = new SysPermission();
-        rule.setPath("/admin/**");
-        rule.setMethod(null);
-        rule.setPermission("sys_user_view");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
+    // ---------- fail-close 分支（异常 → 503） ----------
 
-        when(remotePermService.getUserInfo("normal")).thenReturn(R.failed("Service error"));
+    @Test
+    void filter_loadRulesFails_returns503() {
+        when(permissionCacheService.loadRules())
+                .thenReturn(Mono.error(new IllegalStateException("Auth service error")));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -231,13 +231,16 @@ class PigAuthorizationFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
         verify(chain, never()).filter(any());
     }
 
     @Test
-    void filter_getAuthorizeRulesFails_returns401() {
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.failed("Auth service error"));
+    void filter_loadUserPermissionsFails_returns503() {
+        when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
+                new ApiRule(null, "/admin/**", "sys_user_view"))));
+        when(permissionCacheService.loadUserPermissions("normal"))
+                .thenReturn(Mono.error(new IllegalStateException("Service error")));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -246,41 +249,7 @@ class PigAuthorizationFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
         verify(chain, never()).filter(any());
-    }
-
-    @Test
-    void filter_httpMethodMatching() {
-        // 规则只匹配 POST，GET 请求应不匹配
-        SysPermission rule = new SysPermission();
-        rule.setPath("/admin/**");
-        rule.setMethod("POST");
-        rule.setPermission("sys_user_add");
-        when(remotePermService.getAuthorizeRules()).thenReturn(R.ok(Collections.singletonList(rule)));
-
-        MockServerWebExchange exchange = MockServerWebExchange
-                .from(MockServerHttpRequest.get("/admin/user/info")
-                        .header(SecurityConstants.HEADER_USERNAME, "normal").build());
-        GatewayFilterChain chain = mock(GatewayFilterChain.class);
-        when(chain.filter(any())).thenReturn(Mono.empty());
-
-        filter.filter(exchange, chain).block();
-
-        // 不匹配规则，直接放行
-        verify(chain, times(1)).filter(any());
-        verify(remotePermService, never()).getUserInfo(any());
-    }
-
-    @Test
-    void filter_evictCache_clearsSpecificUser() {
-        filter.evictCache("testuser");
-        // 无返回值，仅验证不抛异常
-    }
-
-    @Test
-    void filter_evictAllCache_clearsAll() {
-        filter.evictAllCache();
-        // 无返回值，仅验证不抛异常
     }
 }

@@ -5,7 +5,6 @@ import java.util.List;
 
 import com.pig4cloud.pig.admin.api.enums.ResourceTypeEnum;
 import com.pig4cloud.pig.common.core.constant.enums.PermissionStatusEnum;
-import com.pig4cloud.pig.common.core.data.ApiConfig;
 import com.pig4cloud.pig.common.core.data.DataScopeConfig;
 import com.pig4cloud.pig.common.core.validation.group.CreateGroup;
 import com.pig4cloud.pig.common.core.validation.group.UpdateGroup;
@@ -18,7 +17,7 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @Schema(description = "权限点")
-public class SysPermissionDTO implements Serializable{
+public class PermissionDTO implements Serializable{
 
 	private static final long serialVersionUID = 1L;
 
@@ -43,7 +42,7 @@ public class SysPermissionDTO implements Serializable{
 
 	@Schema(description = "后端API配置")
 	@NotNull(groups = CreateGroup.class,message = "资源类型不能为空")
-	private List<ApiConfig> apiConfigs;
+	private List<ApiRule> apiConfigs;
 
 	@Schema(description = "数据权限配置")
 	private DataScopeConfig dataScope;

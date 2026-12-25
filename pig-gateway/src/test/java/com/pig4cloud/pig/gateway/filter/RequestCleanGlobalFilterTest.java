@@ -52,7 +52,7 @@ class RequestCleanGlobalFilterTest {
 	@Test
 	void filter_blankClientHeader_returns401() {
 		MockServerHttpRequest request = MockServerHttpRequest.get("/admin/user/info")
-			.header(CommonConstants.CLIENT, " ")
+			.header(SecurityConstants.HEADER_CLIENT_ID, " ")
 			.build();
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
 		GatewayFilterChain chain = mock(GatewayFilterChain.class);
@@ -67,7 +67,7 @@ class RequestCleanGlobalFilterTest {
 	@Test
 	void filter_validClientHeader_passesThrough() {
 		MockServerHttpRequest request = MockServerHttpRequest.get("/admin/user/info")
-			.header(CommonConstants.CLIENT, "test-app")
+			.header(SecurityConstants.HEADER_CLIENT_ID, "test-app")
 			.build();
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
 		GatewayFilterChain chain = mock(GatewayFilterChain.class);
@@ -82,7 +82,7 @@ class RequestCleanGlobalFilterTest {
 	@Test
 	void filter_setsGatewayClientAttr() {
 		MockServerHttpRequest request = MockServerHttpRequest.get("/admin/user/info")
-			.header(CommonConstants.CLIENT, "my-client")
+			.header(SecurityConstants.HEADER_CLIENT_ID, "my-client")
 			.build();
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
 		GatewayFilterChain chain = mock(GatewayFilterChain.class);
@@ -90,13 +90,13 @@ class RequestCleanGlobalFilterTest {
 
 		filter.filter(exchange, chain).block();
 
-		assertEquals("my-client", exchange.getAttribute(CommonConstants.GATEWAY_CLIENT_ATTR));
+		assertEquals("my-client", exchange.getAttribute(SecurityConstants.HEADER_CLIENT_ID));
 	}
 
 	@Test
 	void filter_removesFromHeaderAndSetsFromOut() {
 		MockServerHttpRequest request = MockServerHttpRequest.get("/admin/user/info")
-			.header(CommonConstants.CLIENT, "app")
+			.header(SecurityConstants.HEADER_CLIENT_ID, "app")
 			.header(SecurityConstants.FROM, SecurityConstants.FROM_IN)
 			.build();
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
@@ -118,7 +118,7 @@ class RequestCleanGlobalFilterTest {
 	@Test
 	void filter_setsRequestStartTimeHeader() {
 		MockServerHttpRequest request = MockServerHttpRequest.get("/admin/user/info")
-			.header(CommonConstants.CLIENT, "app")
+			.header(SecurityConstants.HEADER_CLIENT_ID, "app")
 			.build();
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
 		GatewayFilterChain chain = mock(GatewayFilterChain.class);

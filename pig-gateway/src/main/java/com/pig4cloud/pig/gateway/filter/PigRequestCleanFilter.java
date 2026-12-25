@@ -24,25 +24,29 @@ public class PigRequestCleanFilter implements GlobalFilter, Ordered {
 	public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
 		ServerHttpRequest request = exchange.getRequest();
 
-		String client = request.getHeaders().getFirst(CommonConstants.CLIENT);
+		String client = request.getHeaders().getFirst(SecurityConstants.HEADER_CLIENT_ID);
 		if (StrUtil.isBlank(client)) {
 			log.warn("请求缺少 client 头, path: {}", request.getURI().getPath());
 			return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED.value(), 
 				"Missing client header",
 					HttpStatus.UNAUTHORIZED);
 		}
+		// String clientId = request.getHeaders().getFirst(CommonConstants.CLIENT);
 
 		ServerHttpRequest newRequest = request.mutate().headers(httpHeaders -> {
 			httpHeaders.remove(SecurityConstants.FROM);
-			httpHeaders.remove(CommonConstants.CLIENT);
+			httpHeaders.remove(SecurityConstants.HEADER_CLIENT_ID);
 
 			//TODO 增加请求ID
 
 			httpHeaders.put(CommonConstants.REQUEST_START_TIME,
 					Collections.singletonList(String.valueOf(System.currentTimeMillis())));
 
-			httpHeaders.put(CommonConstants.GATEWAY_CLIENT_ATTR, 
+			httpHeaders.put(SecurityConstants.GATEWAY_HEADER_CLIENT_ATTR, 
 				Collections.singletonList(client));
+				
+			// httpHeaders.put(SecurityConstants.CLIENT_ID, 
+			// 	Collections.singletonList(client));
 		}).build();
 
 		return chain.filter(exchange.mutate().request(newRequest).build());

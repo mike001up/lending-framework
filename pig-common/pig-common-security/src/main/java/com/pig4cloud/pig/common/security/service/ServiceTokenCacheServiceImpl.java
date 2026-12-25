@@ -1,31 +1,30 @@
 package com.pig4cloud.pig.common.security.service;
+
+import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.StrUtil;
 import com.pig4cloud.pig.common.core.constant.SecurityConstants;
 import com.pig4cloud.pig.common.core.constant.enums.GrantTypeEnum;
 import com.pig4cloud.pig.common.core.service.ServiceTokenCacheService;
+import com.pig4cloud.pig.common.core.util.RedisUtils;
 import com.pig4cloud.pig.common.security.dto.OAuth2AccessTokenDTO;
 import com.pig4cloud.pig.common.security.feign.RemoteTokenService;
-
-// import com.pig4cloud.pig.common.core.service.ServiceTokenCacheService;  // 导入接口
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import org.eclipse.paho.client.mqttv3.internal.websocket.Base64;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.security.oauth2.core.endpoint.OAuth2AccessTokenResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
-import java.time.Instant;
-import java.util.concurrent.TimeUnit;
+import java.nio.charset.StandardCharsets;
 
 @Slf4j
 @Component
-public class ServiceTokenCacheServiceImpl implements ServiceTokenCacheService {  // 实现接口
+@RequiredArgsConstructor
+public class ServiceTokenCacheServiceImpl implements ServiceTokenCacheService {
 
-    private final RedisTemplate<String, String> redisTemplate;
+    private static final long TTL_SAFETY_MARGIN_SECONDS = 300L;
+    private static final long MIN_TTL_SECONDS = 60L;
+    private static final int LOCK_EXPIRE_SECONDS = 10;
 
     @Value("${pigx.service-token.client-id}")
     private String clientId;
@@ -33,69 +32,81 @@ public class ServiceTokenCacheServiceImpl implements ServiceTokenCacheService { 
     @Value("${pigx.service-token.client-secret}")
     private String clientSecret;
 
-    @Value("${pigx.service-token.token-uri}")
-    private String tokenUri;
-
-    @Value("${pigx.service-token.scope}")
+    @Value("${pigx.service-token.scope:server}")
     private String scope;
 
-    @Autowired
-    private RemoteTokenService remoteTokenService; 
+    private final RemoteTokenService remoteTokenService;
 
-    public ServiceTokenCacheServiceImpl(RedisTemplate<String, String> redisTemplate) {
-        this.redisTemplate = redisTemplate;
-    }
+    /** 本地兜底 token，抢锁失败或远程异常时用，避免直接返回 null */
+    private volatile String localFallbackToken;
 
-    /**
-     * 获取客户端token
-     * 1,首先从
-     */
     @Override
     public String getOrRefreshToken() {
-        // 1. 尝试从缓存（Redis）获取
-        String cachedToken = getCachedToken();
-        if (StrUtil.isNotBlank(cachedToken)) {
-            return cachedToken;
+        String cacheKey = cacheKey();
+
+        // 1. 读缓存
+        String cached = RedisUtils.get(cacheKey);
+        if (StrUtil.isNotBlank(cached)) {
+            localFallbackToken = cached;
+            return cached;
         }
 
-        // 2. 缓存未命中，调用认证服务获取新 Token
-        String newToken = fetchTokenFromAuthServer();
-        if (StrUtil.isNotBlank(newToken)) {
-            // 3. 缓存新 Token（并设置过期时间）
-            cacheToken(newToken);
-            return newToken;
+        // 2. 分布式锁
+        String lockKey = cacheKey + ":lock";
+        String lockVal = String.valueOf(System.nanoTime());
+        boolean locked = false;
+        try {
+            locked = RedisUtils.getLock(lockKey, lockVal, LOCK_EXPIRE_SECONDS);
+            if (!locked) {
+                log.debug("服务令牌刷新中，使用本地兜底: clientId={}", clientId);
+                return localFallbackToken;
+            }
+
+            // 3. 双重检查
+            cached = RedisUtils.get(cacheKey);
+            if (StrUtil.isNotBlank(cached)) {
+                localFallbackToken = cached;
+                return cached;
+            }
+
+            // 4. 调 auth
+            OAuth2AccessTokenDTO resp = fetchTokenFromAuthServer();
+            if (resp == null || StrUtil.isBlank(resp.getAccessToken())) {
+                return localFallbackToken;
+            }
+
+            // 5. 按 expires_in 写缓存
+            long expiresIn = resp.getExpiresIn() == null ? 3600L : resp.getExpiresIn();
+            long ttl = Math.max(expiresIn - TTL_SAFETY_MARGIN_SECONDS, MIN_TTL_SECONDS);
+            RedisUtils.set(cacheKey, resp.getAccessToken(), ttl);
+            localFallbackToken = resp.getAccessToken();
+            log.debug("服务令牌已刷新: clientId={}, expiresIn={}, ttl={}", clientId, expiresIn, ttl);
+            return resp.getAccessToken();
+        } catch (Exception e) {
+            log.error("获取服务令牌异常，使用本地兜底: clientId={}", clientId, e);
+            return localFallbackToken;
+        } finally {
+            if (locked) {
+                RedisUtils.releaseLock(lockKey, lockVal);
+            }
         }
-        return null;
     }
 
-    private String fetchTokenFromAuthServer() {
+    private OAuth2AccessTokenDTO fetchTokenFromAuthServer() {
         try {
-            // 注意：这里需要携带 Basic Auth 头，可以在 Feign 拦截器中统一添加
-            // 或者通过 @RequestHeader 显式传递
-            String basicBear = "Basic "+ Base64.encode(clientId+":"+clientSecret);
+            String basicAuth = "Basic " + Base64.encode(
+                    (clientId + ":" + clientSecret).getBytes(StandardCharsets.UTF_8));
             MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
             formData.add("grant_type", GrantTypeEnum.CLIENT_CREDENTIALS.getVal());
             formData.add("scope", scope);
-            remoteTokenService.clientToken(formData, basicBear);
-            OAuth2AccessTokenDTO response = remoteTokenService.clientToken(formData, basicBear);
-            if (response != null && StrUtil.isNotBlank(response.getAccessToken())) {
-                log.debug("成功获取客户端 Token, expires_in: {}", response.getExpiresIn());
-                return response.getAccessToken();
-            }
+            return remoteTokenService.clientToken(formData, basicAuth);
         } catch (Exception e) {
-            log.error("获取客户端 Token 失败", e);
+            log.error("获取客户端 Token 失败: clientId={}", clientId, e);
+            return null;
         }
-        return null;
     }
 
-    // 缓存相关方法（可复用 RedisTemplate）
-    private String getCachedToken() {
-        // 从自定义 key 读取，例如 "service_token:" + clientId
-        return redisTemplate.opsForValue().get("service_token:" + clientId);
-    }
-
-    private void cacheToken(String token) {
-        // 使用过期时间（可从响应中获取 expires_in）
-        redisTemplate.opsForValue().set("service_token:" + clientId, token, 3600, TimeUnit.SECONDS);
+    private String cacheKey() {
+        return String.format(SecurityConstants.REDIS_KEY_SERVICE_TOKEN, clientId);
     }
 }

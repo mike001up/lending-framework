@@ -95,17 +95,17 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
 		return baseMapper.listRolesByUserId(userId);
 	}
 
-	/**
-	 * 根据角色ID 查询角色列表，注意缓存删除
-	 * @param roleIdList 角色ID列表
-	 * @param key 缓存key
-	 * @return
-	 */
-	@Override
-	@Cacheable(value = CacheConstants.ROLE_DETAILS, key = "#key", unless = "#result.isEmpty()")
-	public List<SysRole> findRolesByRoleIds(List<Long> roleIdList, String key) {
-		return baseMapper.selectBatchIds(roleIdList);
-	}
+	// /**
+	//  * 根据角色ID 查询角色列表，注意缓存删除
+	//  * @param roleIdList 角色ID列表
+	//  * @param key 缓存key
+	//  * @return
+	//  */
+	// @Override
+	// @Cacheable(value = CacheConstants.ROLE_DETAILS, key = "#key", unless = "#result.isEmpty()")
+	// public List<SysRole> findRolesByRoleIds(List<Long> roleIdList, String key) {
+	// 	return baseMapper.selectBatchIds(roleIdList);
+	// }
 
 	/**
 	 * 通过角色ID，删除角色,并清空角色菜单缓存
