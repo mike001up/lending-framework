@@ -18,7 +18,7 @@ import org.springframework.util.MultiValueMap;
 import java.nio.charset.StandardCharsets;
 
 @Slf4j
-@Component
+// @Component
 @RequiredArgsConstructor
 public class ServiceTokenCacheServiceImpl implements ServiceTokenCacheService {
 
