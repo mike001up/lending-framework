@@ -139,6 +139,8 @@ public class PigRemoteRegisteredClientRepository implements RegisteredClientRepo
 				new OAuth2Error("invalid_client", "访问被禁止", null), null);
 		}
 		ClientRegisteredDTO client = result.getData();
+		log.info("loaded client: clientId={}, grantTypes={}, scope={}, additionalInfo={}",
+    client.getClientId(), client.getAuthorizedGrantTypes(), client.getScopes(), client.getAdditionalInformation());
 		RegisteredClient registeredClient = new RegisteredClientBuilder()
             .clientId(client.getClientId())
             .clientSecret(client.getClientSecret())

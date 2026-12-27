@@ -14,6 +14,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collection;
 
@@ -56,7 +57,9 @@ public class PigFeignInnerRequestInterceptor implements RequestInterceptor, Orde
 				}
 			}
 		}
-		log.debug("Feign request: {} {}, headers: {}", template.method(), template.url(), template.headers());
+		byte[] body = template.body();
+		String bodyStr = body == null ? "" : new String(body, StandardCharsets.UTF_8);
+		log.debug("Feign request: {} {}, headers: {}, body: {}", template.method(), template.url(), template.headers(), bodyStr);
 	}
 
 

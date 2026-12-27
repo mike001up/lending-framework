@@ -61,10 +61,14 @@ public class ValidateCodeFilter extends OncePerRequestFilter {
 			filterChain.doFilter(request, response);
 			return;
 		}
-
+		// client_credentials 是服务间调用，无用户无验证码，直接放行
+		if (StrUtil.equals(SecurityConstants.CLIENT_CREDENTIALS, grantType)) {
+			filterChain.doFilter(request, response);
+			return;
+		}
 		// 如果是密码模式 && 客户端不需要校验验证码
 		boolean isIgnoreClient = authSecurityConfigProperties.getIgnoreClients().contains(WebUtils.getClientId());
-		if (StrUtil.equalsAnyIgnoreCase(grantType, SecurityConstants.PASSWORD, SecurityConstants.CLIENT_CREDENTIALS,
+		if (StrUtil.equalsAnyIgnoreCase(grantType, SecurityConstants.PASSWORD,
 				SecurityConstants.AUTHORIZATION_CODE) && isIgnoreClient) {
 			filterChain.doFilter(request, response);
 			return;

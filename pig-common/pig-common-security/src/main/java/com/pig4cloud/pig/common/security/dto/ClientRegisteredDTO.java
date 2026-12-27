@@ -13,4 +13,5 @@ public class ClientRegisteredDTO {
     private Integer accessTokenValidity;
     private Integer refreshTokenValidity;
     private Boolean autoapprove;
+    private OauthClientAdditionalInformationDTO additionalInformation;
 }
