@@ -28,6 +28,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
 import com.pig4cloud.pig.admin.api.dto.SysOauthClientDTO;
 import com.pig4cloud.pig.admin.api.entity.SysOauthClientDetails;
 import com.pig4cloud.pig.admin.api.vo.PermissionVO;
@@ -51,6 +52,7 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpHeaders;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -72,8 +74,8 @@ import java.util.List;
 public class SysClientController {
 
 	private final SysOauthClientDetailsService clientDetailsService;
-
 	private final ClientConverter clientConverter;
+	private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
 	/**
 	 * 通过ID查询
@@ -206,19 +208,31 @@ public class SysClientController {
 	 * @param requestPath
 	 * @return
 	 */
-	@PutMapping("/serviceAuth/check")
-	@HasPermission("sys_client_edit")
-	@Inner
-	@RequireServiceAuth
+	@GetMapping("/serviceAuth/check")
+	@HasPermission("upms:client:service_auth:check")
 	public Boolean checkServiceAuth(@RequestParam("callerServiceId") String callerServiceId,
 									@RequestParam("providerServiceId") String providerServiceId,
-								    @RequestParam("requestPath") String requestPath) {
+								    @RequestParam("requestPath") String requestPath,
+									@RequestParam("method") String method) {
 		SysOauthClientDetails client = clientDetailsService.getOne(Wrappers.<SysOauthClientDetails>lambdaQuery().eq(SysOauthClientDetails::getClientId, callerServiceId));
 		if(client == null || (StringUtils.isEmpty(client.getAuthorities()))){
 			return Boolean.FALSE;
 		}
 		String authorities = client.getAuthorities();
-		
-		return StringUtils.matches(providerServiceId, authorities);
+		if(StringUtils.isBlank(authorities)){
+			return Boolean.FALSE;
+		}
+		List<String> roleCodes = StrUtil.splitTrim(authorities, ',');
+		List<ApiRule> apiRules = clientDetailsService.loadApiRulesByAuthorities(roleCodes);
+		if(CollectionUtil.isEmpty(apiRules)){
+			return Boolean.FALSE;
+		}
+		return apiRules.stream()
+            .filter(rule -> StrUtil.isNotBlank(rule.getPath()))
+            .anyMatch(rule ->
+                    (StrUtil.isBlank(rule.getProvider()) || providerServiceId.equals(rule.getProvider()))
+                    && (StrUtil.isBlank(rule.getMethod()) || StrUtil.equalsIgnoreCase(rule.getMethod(), method))
+                    && PATH_MATCHER.match(rule.getPath(), requestPath)
+            );
 	}
 }

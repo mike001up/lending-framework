@@ -10,8 +10,10 @@ import com.pig4cloud.pig.admin.api.entity.SysIpLimit;
 import com.pig4cloud.pig.admin.service.SysIpLimitService;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.log.annotation.SysLog;
+import com.pig4cloud.pig.common.security.annotation.ApiRuleMeta;
 import com.pig4cloud.pig.common.security.annotation.HasPermission;
 import com.pig4cloud.pig.common.security.annotation.Inner;
+import com.pig4cloud.pig.common.security.annotation.PermissionMeta;
 import com.pig4cloud.pig.common.security.annotation.RequireServiceAuth;
 import com.pig4cloud.plugin.excel.annotation.RequestExcel;
 import com.pig4cloud.plugin.excel.annotation.ResponseExcel;
@@ -103,6 +105,21 @@ public class SysIpLimitController {
 		return R.ok(sysIpLimitService.saveBatch(sysIpLimitList));
 	}
 
+	@PermissionMeta(
+		resource = "IP 白名单管理",
+		resourceCode = "menu_res_ip_whitelist",
+		resourceType = "MENU",
+		parent = "mod_permission_center",
+		resourcePath = "",
+		icon = "user",
+		sortOrder = 1,
+		action = "READ",
+		actionName = "查看",
+		permissionCode = "pig-upms:ip-limit:check:read",
+		apiRules = {
+			@ApiRuleMeta(provider = "pig-upms-biz", path = "/ipLimit/check", method = "GET")
+		}
+	)
 	@Inner
 	@RequireServiceAuth
 	@GetMapping("/check")

@@ -67,7 +67,8 @@ public class PigAuthenticationFailureEventHandler implements AuthenticationFailu
 			AuthenticationException exception) {
 		String username = request.getParameter(OAuth2ParameterNames.USERNAME);
 
-		log.info("用户：{} 登录失败，异常：{}", username, exception.getLocalizedMessage());
+		// log.info("用户：{} 登录失败，异常：{}", username, exception.getLocalizedMessage());
+		log.info("登录失败: username={}, exception={}", username, exception, exception);
 		RemoteSysLogDTO logVo = SysLogUtils.getSysLog();
 		logVo.setTitle("登录失败");
 		logVo.setLogType(LogTypeEnum.ERROR);

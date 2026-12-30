@@ -19,8 +19,11 @@
 
 package com.pig4cloud.pig.admin.service;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
 import com.pig4cloud.pig.admin.api.entity.SysOauthClientDetails;
 import com.pig4cloud.pig.common.core.util.R;
 
@@ -61,5 +64,11 @@ public interface SysOauthClientDetailsService extends IService<SysOauthClientDet
 	 * @return R
 	 */
 	R syncClientCache();
+	/**
+	 * 
+	 * @param authorities
+	 * @return
+	 */
+	List<ApiRule> loadApiRulesByAuthorities(List<String> roleCodes);
 
 }

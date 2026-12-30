@@ -108,7 +108,7 @@ class PigAuthorizationFilterTest {
     void filter_adminUser_doesNotSkipAuth() {
         // 没有 admin 硬编码跳过，admin 也需要权限校验
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule(null, "/admin/**", "admin_perm"))));
+                new ApiRule(null, "/admin/**", "admin_perm", "pig-upms"))));
         when(permissionCacheService.loadUserPermissions("admin"))
                 .thenReturn(Mono.just(Set.of("admin_perm")));
 
@@ -128,7 +128,7 @@ class PigAuthorizationFilterTest {
     @Test
     void filter_noMatchingRule_passesThrough() {
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule(null, "/code/**", "codegen_view"))));
+                new ApiRule(null, "/code/**", "codegen_view", "pig-upms"))));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -146,7 +146,7 @@ class PigAuthorizationFilterTest {
     @Test
     void filter_matchingRuleWithEmptyPermission_passesThrough() {
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule(null, "/admin/**", ""))));
+                new ApiRule(null, "/admin/**", "", "pig-upms"))));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -165,7 +165,7 @@ class PigAuthorizationFilterTest {
     void filter_httpMethodMatching() {
         // 规则只匹配 POST，GET 请求应不匹配，直接放行
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule("POST", "/admin/**", "sys_user_add"))));
+                new ApiRule("POST", "/admin/**", "sys_user_add", "pig-upms"))));
 
         MockServerWebExchange exchange = MockServerWebExchange
                 .from(MockServerHttpRequest.get("/admin/user/info")
@@ -184,7 +184,7 @@ class PigAuthorizationFilterTest {
     @Test
     void filter_userHasPermission_passesThrough() {
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule(null, "/admin/**", "sys_user_view"))));
+                new ApiRule(null, "/admin/**", "sys_user_view", "pig-upms"))));
         when(permissionCacheService.loadUserPermissions("normal"))
                 .thenReturn(Mono.just(Set.of("sys_user_view", "sys_dept_view")));
 
@@ -202,7 +202,7 @@ class PigAuthorizationFilterTest {
     @Test
     void filter_userLacksPermission_returns403() {
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule(null, "/admin/**", "sys_user_del"))));
+                new ApiRule(null, "/admin/**", "sys_user_del", "pig-upms"))));
         when(permissionCacheService.loadUserPermissions("normal"))
                 .thenReturn(Mono.just(Set.of("sys_user_view")));
 
@@ -238,7 +238,7 @@ class PigAuthorizationFilterTest {
     @Test
     void filter_loadUserPermissionsFails_returns503() {
         when(permissionCacheService.loadRules()).thenReturn(Mono.just(List.of(
-                new ApiRule(null, "/admin/**", "sys_user_view"))));
+                new ApiRule(null, "/admin/**", "sys_user_view", "pig-upms"))));
         when(permissionCacheService.loadUserPermissions("normal"))
                 .thenReturn(Mono.error(new IllegalStateException("Service error")));
 

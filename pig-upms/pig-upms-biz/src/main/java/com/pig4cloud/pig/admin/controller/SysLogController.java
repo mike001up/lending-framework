@@ -25,8 +25,10 @@ import com.pig4cloud.pig.admin.api.dto.SysLogDTO;
 import com.pig4cloud.pig.admin.api.entity.SysLog;
 import com.pig4cloud.pig.admin.service.SysLogService;
 import com.pig4cloud.pig.common.core.util.R;
+import com.pig4cloud.pig.common.security.annotation.ApiRuleMeta;
 import com.pig4cloud.pig.common.security.annotation.HasPermission;
 import com.pig4cloud.pig.common.security.annotation.Inner;
+import com.pig4cloud.pig.common.security.annotation.PermissionMeta;
 import com.pig4cloud.pig.common.security.annotation.RequireServiceAuth;
 import com.pig4cloud.plugin.excel.annotation.ResponseExcel;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -83,6 +85,21 @@ public class SysLogController {
 	 * @param sysLog 日志实体
 	 * @return success/false
 	 */
+	@PermissionMeta(
+		resource = "系统日志",
+		resourceCode = "menu_res_log",
+		resourceType = "MENU",
+		parent = "mod_system_config",
+		resourcePath = "",
+		icon = "log",
+		sortOrder = 1,
+		action = "CREATE",
+		actionName = "新增",
+		permissionCode = "pig-upms:log:save",
+		apiRules = {
+			@ApiRuleMeta(provider = "pig-upms-biz", path = "/log/save", method = "POST")
+		}
+	)
 	@Inner
 	@RequireServiceAuth
 	@PostMapping("/save")

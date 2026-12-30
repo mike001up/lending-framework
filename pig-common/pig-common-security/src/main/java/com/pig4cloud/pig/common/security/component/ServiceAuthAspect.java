@@ -75,13 +75,19 @@ public class ServiceAuthAspect implements Ordered {
 		}
 		String providerServiceId = SpringUtil.getApplicationName();
 		String requestPath = request.getRequestURI();
-
+		String requestMethod = request.getMethod();
 		LocalServiceAuthCache localCache = localCacheProvider.getIfAvailable();
 		if (localCache == null)
 			throw new AccessDeniedException("服务验证服务没有正确配置");
-		boolean allowed = localCache.checkPermission(tokenPayload.getClientId(), providerServiceId, requestPath);
+		log.debug("服务token {}", tokenPayload);
+		String callerServiceId = StrUtil.isNotBlank(tokenPayload.getClientId())? tokenPayload.getClientId() : tokenPayload.getSub();
+		if (StrUtil.isBlank(callerServiceId)) {
+			log.warn("无法解析调用方服务标识: tokenPayload={}", tokenPayload);
+			throw new AccessDeniedException("无效的服务令牌");
+		}
+		boolean allowed = localCache.checkPermission(tokenPayload.getSub(), providerServiceId, requestPath, requestMethod);
 		if (!allowed) {
-			log.warn("服务授权校验失败: caller={}, provider={}, path={}", tokenPayload.getClientId(), providerServiceId, requestPath);
+			log.warn("服务授权校验失败: caller={}, provider={}, path={}", tokenPayload.getSub(), providerServiceId, requestPath);
 			throw new AccessDeniedException("服务间调用授权被拒绝");
 		}
 

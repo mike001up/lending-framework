@@ -119,7 +119,9 @@ public class PermissionCacheService {
                         .map(c -> new ApiRule(
                                 c.getMethod() == null ? null : c.getMethod().toUpperCase(),
                                 c.getPath(),
-                                p.getPermissionCode())))
+                                p.getPermissionCode(),
+                                c.getProvider()
+                            )))
                 .sorted(Comparator
                         .<ApiRule>comparingInt(a -> placeholderCount(a.getPath()))
                         .thenComparing(Comparator

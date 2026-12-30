@@ -22,12 +22,27 @@ package com.pig4cloud.pig.admin.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.pig4cloud.pig.admin.api.dto.ApiRule;
 import com.pig4cloud.pig.admin.api.entity.SysOauthClientDetails;
+import com.pig4cloud.pig.admin.api.entity.SysPermission;
 import com.pig4cloud.pig.admin.mapper.SysOauthClientDetailsMapper;
+import com.pig4cloud.pig.admin.mapper.SysPermissionMapper;
 import com.pig4cloud.pig.admin.service.SysOauthClientDetailsService;
 import com.pig4cloud.pig.common.core.constant.CacheConstants;
+import com.pig4cloud.pig.common.core.constant.enums.IsDelEnum;
 import com.pig4cloud.pig.common.core.util.R;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
 import lombok.RequiredArgsConstructor;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SysOauthClientDetailsServiceImpl extends ServiceImpl<SysOauthClientDetailsMapper, SysOauthClientDetails>
 		implements SysOauthClientDetailsService {
+
+	private final SysPermissionMapper permissionMapper;
 
 	/**
 	 * 根据客户端信息
@@ -98,4 +115,21 @@ public class SysOauthClientDetailsServiceImpl extends ServiceImpl<SysOauthClient
 		return R.ok();
 	}
 
+	public List<ApiRule> loadApiRulesByAuthorities(List<String> roleCodes) {
+		if (CollectionUtil.isEmpty(roleCodes)) {
+			return Collections.emptyList();
+		}
+		List<SysPermission> permissions = permissionMapper.selectPermissionsByRoleCodes(roleCodes);
+		if (CollectionUtil.isEmpty(permissions)) {
+			return Collections.emptyList();
+		}
+		List<ApiRule> rules = new ArrayList<>();
+		for (SysPermission p : permissions) {
+			if (CollectionUtil.isEmpty(p.getApiConfigs())) {
+				continue;
+			}
+			rules.addAll(p.getApiConfigs());
+		}
+		return rules;
+	}
 }

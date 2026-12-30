@@ -24,7 +24,7 @@ public class LocalServiceAuthCache {
 		this.remoteAuthClientProvider = remoteAuthClientProvider;
 	}
 
-	public boolean checkPermission(String callerServiceId, String providerServiceId, String requestPath) {
+	public boolean checkPermission(String callerServiceId, String providerServiceId, String requestPath, String requestMethod) {
 		String cacheKey = callerServiceId + ":" + providerServiceId + ":" + requestPath;
 		CacheEntry entry = cache.get(cacheKey);
 		if (entry != null && !entry.isExpired()) {
@@ -37,7 +37,7 @@ public class LocalServiceAuthCache {
 				log.warn("RemoteServiceAuthClient未可用, 跳过远程授权校验");
 				return false;
 			}
-			Boolean allowed = client.checkServiceAuth(callerServiceId, providerServiceId, requestPath);
+			Boolean allowed = client.checkServiceAuth(callerServiceId, providerServiceId, requestPath, requestMethod);
 			boolean result = Boolean.TRUE.equals(allowed);
 			cache.put(cacheKey, new CacheEntry(result, System.currentTimeMillis() + cacheTtlMs));
 			return result;

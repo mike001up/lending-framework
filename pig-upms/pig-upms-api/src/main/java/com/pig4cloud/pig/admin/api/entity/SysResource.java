@@ -26,8 +26,11 @@ public class SysResource extends BaseEntity{
     private Long resourceId;
 
     @Schema(description = "资源名称")
-    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String resourceName;
+
+    @Schema(description = "资源代码")
+    @TableField(updateStrategy = FieldStrategy.NEVER)
+    private String resourceCode;
 
     @Schema(description = "资源类型：MODULE/MENU/DATA")
     private ResourceTypeEnum resourceType;

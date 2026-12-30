@@ -55,6 +55,25 @@
 		<result column="update_time" property="updateTime"/>
 	</resultMap>
 
+	<!-- 显式 resultMap，api_configs / button_codes / data_scope 走 JacksonTypeHandler -->
+    <resultMap id="SysPermissionResultMap" type="com.pig4cloud.pig.admin.api.entity.SysPermission">
+        <id column="permission_id" property="permissionId"/>
+        <result column="resource_id" property="resourceId"/>
+        <result column="action_id" property="actionId"/>
+        <result column="permission_code" property="permissionCode"/>
+        <result column="button_codes" property="buttonCodes"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="api_configs" property="apiConfigs"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="data_scope" property="dataScope"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="is_del" property="isDel"/>
+    </resultMap>
+
 	<select id="listPermissionsByRoleIds" resultMap="BaseResultMap">
 		SELECT
 			p.*
@@ -104,4 +123,30 @@
 		LEFT JOIN sys_action   a ON p.action_id  = a.action_id
 		WHERE p.is_del = 'NO'
 	</select>
+
+	<select id="selectPermissionsByRoleCodes" resultMap="SysPermissionResultMap">
+        SELECT DISTINCT
+            p.permission_id,
+            p.resource_id,
+            p.action_id,
+            p.permission_code,
+            p.button_codes,
+            p.api_configs,
+            p.data_scope,
+            p.create_time,
+            p.update_time,
+            p.create_by,
+            p.update_by,
+            p.is_del
+        FROM sys_role r
+        JOIN sys_role_permission rp ON r.role_id = rp.role_id
+        JOIN sys_permission p ON rp.permission_id = p.permission_id
+        WHERE r.role_code IN
+        <foreach collection="roleCodes" item="code" open="(" separator="," close=")">
+            #{code}
+        </foreach>
+        AND r.is_del = 'NO'
+        AND p.is_del = 'NO'
+        AND p.api_configs IS NOT NULL
+    </select>
 </mapper>
